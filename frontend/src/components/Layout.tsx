@@ -12,7 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { Suspense, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { LangSwitch, t } from '../i18n'
@@ -187,9 +187,7 @@ export default function Layout() {
 
       <main className="content">
         {!me.user.email_verified_at && <VerifyBanner />}
-        <Suspense fallback={<p className="muted">{t('Chargement…')}</p>}>
-          <Outlet />
-        </Suspense>
+        <Outlet />
       </main>
     </div>
   )

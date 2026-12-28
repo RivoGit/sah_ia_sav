@@ -1,34 +1,29 @@
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useAuth } from './auth/AuthContext'
 import { t } from './i18n'
 import Layout from './components/Layout'
 import { calm, followPointer } from './lib/motion'
+import Admin from './pages/Admin'
+import Billing from './pages/Billing'
+import Dashboard from './pages/Dashboard'
+import ImportDetail from './pages/ImportDetail'
+import Imports from './pages/Imports'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
-import { loadPages, page } from './lib/page'
-
-const Admin = page(() => import('./pages/Admin'))
-const Billing = page(() => import('./pages/Billing'))
-const Dashboard = page(() => import('./pages/Dashboard'))
-const ImportDetail = page(() => import('./pages/ImportDetail'))
-const Imports = page(() => import('./pages/Imports'))
-const Members = page(() => import('./pages/Members'))
-const Settings = page(() => import('./pages/Settings'))
-const ShopDetail = page(() => import('./pages/ShopDetail'))
-const Shops = page(() => import('./pages/Shops'))
-const Signup = page(() => import('./pages/Signup'))
-const SimulatedCheckout = page(() => import('./pages/SimulatedCheckout'))
-const VerifyEmail = page(() => import('./pages/VerifyEmail'))
+import Members from './pages/Members'
+import Settings from './pages/Settings'
+import ShopDetail from './pages/ShopDetail'
+import Shops from './pages/Shops'
+import Signup from './pages/Signup'
+import SimulatedCheckout from './pages/SimulatedCheckout'
+import VerifyEmail from './pages/VerifyEmail'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading } = useAuth()
   const location = useLocation()
-  useEffect(() => {
-    if (isAuthenticated) loadPages()
-  }, [isAuthenticated])
   if (loading) return <div className="splash">{t('Chargement…')}</div>
   // Visiteur non connecté : page d'accueil publique à la racine, connexion pour les autres pages.
   if (!isAuthenticated && location.pathname === '/') return <Landing />
@@ -88,32 +83,30 @@ export default function App() {
   useScrollToTop(location.pathname)
   useEffect(followPointer, [])
   return (
-    <Suspense fallback={<div className="splash">{t('Chargement…')}</div>}>
-      <Routes location={location}>
-        <Route path="/accueil" element={<Landing />} />
-        <Route path="/connexion" element={<Login />} />
-        <Route path="/inscription" element={<Signup />} />
-        <Route path="/verifier-email" element={<VerifyEmail />} />
-        <Route
-          element={
-            <RequireAuth>
-              <Layout />
-            </RequireAuth>
-          }
-        >
-          <Route index element={<Dashboard />} />
-          <Route path="imports" element={<Imports />} />
-          <Route path="imports/:id" element={<ImportDetail />} />
-          <Route path="boutiques" element={<Shops />} />
-          <Route path="boutiques/:id" element={<ShopDetail />} />
-          <Route path="utilisateurs" element={<Members />} />
-          <Route path="parametres" element={<Settings />} />
-          <Route path="abonnement" element={<Billing />} />
-          <Route path="abonnement/simulation/:id" element={<SimulatedCheckout />} />
-          <Route path="plateforme" element={<Admin />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Suspense>
+    <Routes location={location}>
+      <Route path="/accueil" element={<Landing />} />
+      <Route path="/connexion" element={<Login />} />
+      <Route path="/inscription" element={<Signup />} />
+      <Route path="/verifier-email" element={<VerifyEmail />} />
+      <Route
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="imports" element={<Imports />} />
+        <Route path="imports/:id" element={<ImportDetail />} />
+        <Route path="boutiques" element={<Shops />} />
+        <Route path="boutiques/:id" element={<ShopDetail />} />
+        <Route path="utilisateurs" element={<Members />} />
+        <Route path="parametres" element={<Settings />} />
+        <Route path="abonnement" element={<Billing />} />
+        <Route path="abonnement/simulation/:id" element={<SimulatedCheckout />} />
+        <Route path="plateforme" element={<Admin />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
