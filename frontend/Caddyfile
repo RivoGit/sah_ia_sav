@@ -1,0 +1,73 @@
+{
+	admin off
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+# Vérification de santé, dans le conteneur seulement.
+http://127.0.0.1:8081 {
+	respond /pret 200
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy same-origin
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Ignoré par les navigateurs tant que le site est en HTTP.
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	@api path /api/*
+	handle @api {
+		request_body {
+			max_size 520MB
+		}
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {client_ip}
+			lb_try_duration 5s
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 300s
+			}
+		}
+	}
+
+	handle {
+		root * /srv
+		# Fichiers au nom unique à chaque version : gardés un an par le navigateur.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@media path /videos/* /brand/*
+		header @media Cache-Control "public, max-age=86400"
+		@page {
+			not path /assets/* /videos/* /brand/*
+		}
+		header @page Cache-Control "no-cache"
+		# Un fichier absent répond 404 ; toute autre adresse ouvre l'application.
+		@route {
+			not path /assets/* /videos/* /brand/*
+			not file
+		}
+		rewrite @route /index.html
+		file_server
+	}
+
+	handle_errors {
+		@api path /api/*
+		header @api Content-Type application/json
+		respond @api `{"detail":"Serveur momentanément indisponible, réessayez dans un instant."}` {err.status_code}
+		respond "{err.status_code}" {err.status_code}
+	}
+}

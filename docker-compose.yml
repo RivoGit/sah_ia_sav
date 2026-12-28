@@ -1,0 +1,225 @@
+# SAH-IA SAV Remboursement : déploiement complet.
+#   docker compose up -d --build
+# Premier lancement : les secrets sont créés dans ./secrets et le compte administrateur dans
+# ./secrets/ACCES_ADMIN.txt. Réglages facultatifs : copier .env.example en .env.
+name: sahia-sav
+
+x-backend: &backend
+  build: ./backend
+  image: sahia-sav-backend
+  restart: unless-stopped
+  init: true
+  environment: &backend-env
+    ENVIRONMENT: production
+    WORKER_MODE: external
+    DB_HOST: db
+    DB_NAME: sahia_sav
+    DB_USER: sahia
+    STORAGE_DIR: /data/storage
+    FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
+    CORS_ORIGINS: ${PUBLIC_URL:-http://localhost}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.1-terra}
+    OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT:-low}
+    ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+    TRIAL_CREDITS: ${TRIAL_CREDITS:-50}
+    ALLOW_PRIVATE_SHOPS: ${ALLOW_PRIVATE_SHOPS:-false}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    STRIPE_PRICE_STARTER: ${STRIPE_PRICE_STARTER:-}
+    STRIPE_PRICE_PRO: ${STRIPE_PRICE_PRO:-}
+    STRIPE_PRICE_PACK: ${STRIPE_PRICE_PACK:-}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+  volumes:
+    - ./secrets:/secrets:ro
+    - storage:/data/storage
+  networks: [interne, sortie]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging: &logs
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  # Crée les secrets manquants (jamais remplacés ensuite), puis s'arrête.
+  secrets:
+    build: ./backend
+    image: sahia-sav-backend
+    user: root
+    command: ["python", "-m", "scripts.make_secrets"]
+    environment:
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@sahaza-group.com}
+      PGADMIN_EMAIL: ${PGADMIN_EMAIL:-admin@sahaza-group.com}
+    volumes:
+      - ./secrets:/secrets
+      - storage:/data/storage
+    network_mode: none
+    restart: "no"
+    logging: *logs
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    environment:
+      POSTGRES_DB: sahia_sav
+      POSTGRES_USER: sahia
+      POSTGRES_PASSWORD_FILE: /secrets/db_password
+    command:
+      - postgres
+      - -c
+      - max_connections=${DB_MAX_CONNECTIONS:-200}
+      - -c
+      - shared_buffers=${DB_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${DB_CACHE_SIZE:-1536MB}
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - wal_compression=on
+      - -c
+      - autovacuum_vacuum_scale_factor=0.05
+      - -c
+      - autovacuum_analyze_scale_factor=0.02
+      - -c
+      - log_min_duration_statement=1000
+    volumes:
+      - ./secrets:/secrets:ro
+      - db:/var/lib/postgresql
+    shm_size: 256m
+    networks: [interne]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sahia -d sahia_sav"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    stop_grace_period: 60s
+    logging: *logs
+
+  # Met la base à jour et crée le compte administrateur s'il n'existe pas, puis s'arrête.
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["sh", "-c", "alembic upgrade head && python -m scripts.bootstrap_admin"]
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      <<: *backend-env
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@sahaza-group.com}
+      ADMIN_TENANT: ${ADMIN_TENANT:-Sahaza Group}
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      <<: *backend-env
+      WEB_CONCURRENCY: ${API_PROCESSES:-3}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    mem_limit: ${API_MEMORY:-2g}
+
+  # Lecture des bons. Pour en lire davantage en même temps : READERS=3 dans .env.
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      <<: *backend-env
+      WORKER_IMPORTS: ${WORKER_IMPORTS:-4}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time,tempfile; assert time.time()-os.path.getmtime(tempfile.gettempdir()+'/sahia-worker-alive') < 60"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    stop_grace_period: 30s
+    mem_limit: ${WORKER_MEMORY:-2g}
+    deploy:
+      replicas: ${READERS:-1}
+
+  web:
+    build: ./frontend
+    image: sahia-sav-web
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      # Un nom de domaine active HTTPS tout seul (certificat Let's Encrypt).
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [interne, sortie]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/pret"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *logs
+
+  # Accessible seulement depuis le serveur (127.0.0.1). À distance : tunnel SSH, voir DEPLOIEMENT.md.
+  pgadmin:
+    image: dpage/pgadmin4:9
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@sahaza-group.com}
+      PGADMIN_DEFAULT_PASSWORD_FILE: /secrets/pgadmin_password
+      PGADMIN_SERVER_JSON_FILE: /secrets/servers.json
+      PGPASS_FILE: /secrets/pgpass
+      PGADMIN_LISTEN_PORT: "8080"
+      PGADMIN_DISABLE_POSTFIX: "true"
+      PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: "False"
+      PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: "True"
+    volumes:
+      - ./secrets/pgadmin:/secrets:ro
+      - pgadmin:/var/lib/pgadmin
+    ports:
+      - "${PGADMIN_BIND:-127.0.0.1}:${PGADMIN_PORT:-5050}:8080"
+    networks: [interne, sortie]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: *logs
+
+networks:
+  # La base n'est joignable que par les services ci-dessus, et n'a pas accès à Internet.
+  interne: { internal: true }
+  sortie: {}
+
+volumes:
+  db:
+  storage:
+  pgadmin:
+  caddy_data:
+  caddy_config:

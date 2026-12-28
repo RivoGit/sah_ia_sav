@@ -1,0 +1,37 @@
+# Secrets
+.env
+*.env.local
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Échantillons clients : données personnelles et clé API (ne pas versionner)
+samples/
+
+# Divers
+.DS_Store
+Thumbs.db
+*.log
+
+# Identifiants générés localement
+backend/ACCES_ADMIN.txt
+
+# Fichiers importés (PDF et images des pages)
+backend/storage/
+
+# Vidéo et présentation : travail de communication, hors de l'application
+promo/
+
+# Réglages de l'outil de développement
+.claude/
+
+# Sauvegardes de la base
+*.dump
+*.tar.gz
