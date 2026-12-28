@@ -65,9 +65,9 @@ http://127.0.0.1:8081 {
 	}
 
 	handle_errors {
-		@api path /api/*
-		header @api Content-Type application/json
-		respond @api `{"detail":"Serveur momentanément indisponible, réessayez dans un instant."}` {err.status_code}
+		@api_error path /api/*
+		header @api_error Content-Type application/json
+		respond @api_error `{"detail":"Serveur momentanément indisponible, réessayez dans un instant."}` {err.status_code}
 		respond "{err.status_code}" {err.status_code}
 	}
 }
