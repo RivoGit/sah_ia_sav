@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import Context, SessionDep, client_ip, require_role
@@ -64,9 +64,8 @@ async def list_shops(ctx: ViewerCtx, session: SessionDep) -> list[Shop]:
 async def create_shop(
     body: ShopCreate, ctx: AdminCtx, session: SessionDep, request: Request
 ) -> ShopDetailOut:
-    count = await session.scalar(select(func.count()).select_from(Shop).where(Shop.tenant_id == ctx.tenant.id))
     try:
-        await credits.check_limit(session, ctx.tenant.id, "shops", count or 0)
+        await credits.check_limit(session, ctx.tenant.id, "shops")
     except credits.LimitReached as exc:
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, str(exc)) from None
     api_key = body.api_key.strip()

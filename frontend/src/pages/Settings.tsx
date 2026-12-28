@@ -1,10 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { t } from '../i18n'
-import { api, tokenStore } from '../lib/api'
+import { api, roleLabel, tokenStore } from '../lib/api'
 import type { Tenant, Token } from '../lib/api'
+import { billingQuery } from '../lib/queries'
 import DeleteAccount from './DeleteAccount'
 
 export default function Settings() {
@@ -19,8 +22,127 @@ export default function Settings() {
         {can('admin') && me && <TenantForm initialName={me.tenant.name} />}
         <PasswordForm />
       </div>
+      <Organisations />
       <DeleteAccount />
     </div>
+  )
+}
+
+/** Ses organisations, et la création d'une nouvelle dans la limite de la formule. */
+function Organisations() {
+  const { me, can, switchTenant } = useAuth()
+  const queryClient = useQueryClient()
+  const billing = useQuery(billingQuery)
+  const [name, setName] = useState<string | null>(null) // null : formulaire fermé
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const create = useMutation({
+    mutationFn: () => api<Tenant>('/tenant/organisations', { method: 'POST', body: JSON.stringify({ name }) }),
+    onSuccess: (tenant) => {
+      setName(null)
+      setMessage({
+        ok: true,
+        text: t('« {name} » est créée. Ouvrez-la pour y ajouter une boutique, ou rattachez-lui des utilisateurs.', {
+          name: tenant.name,
+        }),
+      })
+      for (const key of ['me', 'billing', 'members', 'admin']) void queryClient.invalidateQueries({ queryKey: [key] })
+    },
+    onError: (e) => setMessage({ ok: false, text: e.message }),
+  })
+  const open = useMutation({
+    mutationFn: switchTenant,
+    onError: (e) => setMessage({ ok: false, text: e.message }),
+  })
+
+  const b = billing.data
+  const owner = can('owner')
+  if (!me || !b || (!owner && me.memberships.length < 2)) return null
+  const left = b.max_organisations === null ? null : Math.max(0, b.max_organisations - b.organisations_used)
+  const canCreate = b.can_manage && left !== 0
+
+  return (
+    <section className="card stack">
+      <div className="row-between">
+        <div>
+          <h2 className="card-title">{t('Mes organisations')}</h2>
+          {owner && (
+            <p className="muted small">
+              {b.managed_by ? (
+                t('Pour en créer une autre, ouvrez « {name} », qui porte l’abonnement.', { name: b.managed_by })
+              ) : b.max_organisations === null ? (
+                t('Vous pouvez en créer autant que vous voulez. Elles partagent votre abonnement et vos crédits.')
+              ) : b.max_organisations === 0 ? (
+                <>
+                  {t('Créer d’autres organisations est possible à partir de la formule {plan}.', {
+                    plan: b.plans.find((p) => p.code === 'starter')?.name ?? 'Starter',
+                  })}{' '}
+                  <Link to="/abonnement">{t('Voir les formules')}</Link>
+                </>
+              ) : (
+                <>
+                  {t('En plus de la première : {used} sur {n}. Elles partagent votre abonnement et vos crédits.', {
+                    used: b.organisations_used,
+                    n: b.max_organisations,
+                  })}{' '}
+                  {left === 0 && <Link to="/abonnement">{t('Voir les formules')}</Link>}
+                </>
+              )}
+            </p>
+          )}
+        </div>
+        {canCreate && name === null && (
+          <button
+            className="btn primary"
+            onClick={() => {
+              setMessage(null)
+              setName('')
+            }}
+          >
+            <Plus size={16} /> {t('Nouvelle organisation')}
+          </button>
+        )}
+      </div>
+      {name !== null && (
+        <form
+          className="stack"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault()
+            setMessage(null)
+            create.mutate()
+          }}
+        >
+          <label className="field">
+            <span>{t('Nom de la nouvelle organisation')}</span>
+            <input required autoFocus minLength={2} maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <div className="actions">
+            <button type="button" className="btn ghost" onClick={() => setName(null)}>
+              {t('Annuler')}
+            </button>
+            <button className="btn primary" disabled={create.isPending}>
+              {create.isPending ? t('Création…') : t('Créer l’organisation')}
+            </button>
+          </div>
+        </form>
+      )}
+      {message && <div className={`alert ${message.ok ? 'success' : 'error'}`}>{message.text}</div>}
+      <ul className="org-list">
+        {me.memberships.map((m) => (
+          <li key={m.tenant.id}>
+            <span>
+              {m.tenant.name} <span className="muted small">{roleLabel(m.role)}</span>
+            </span>
+            {m.tenant.id === me.tenant.id ? (
+              <span className="badge ok">{t('Ouverte')}</span>
+            ) : (
+              <button className="btn ghost small" disabled={open.isPending} onClick={() => open.mutate(m.tenant.id)}>
+                {t('Ouvrir')}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

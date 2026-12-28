@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { date, getLang, labels, t, texts } from '../i18n'
+import { date, getLang, labels, t, texts, tn } from '../i18n'
 import { api } from './api'
 import { billingQuery, settingsQuery } from './queries'
 
@@ -14,6 +14,8 @@ export interface Plan {
   pages_per_month: number | null
   max_shops: number | null
   max_users: number | null
+  /** Organisations à créer en plus de la première (null : sans limite, 0 : aucune). */
+  max_organisations: number | null
   self_serve: boolean
   description: string
   featured: boolean
@@ -40,6 +42,10 @@ export interface Billing {
   pages_per_month: number | null
   max_shops: number | null
   max_users: number | null
+  max_organisations: number | null
+  organisations_used: number
+  /** Organisation qui porte l'abonnement, quand celle-ci y est rattachée. */
+  managed_by: string | null
   shops_used: number
   users_used: number
   balance: number
@@ -56,6 +62,14 @@ export interface Billing {
   portal_available: boolean
   can_manage: boolean
 }
+
+/** Ligne « organisations » d'une formule ; rien pour l'essai. */
+export const organisationsFact = (plan: Plan) =>
+  plan.max_organisations === null
+    ? t('Organisations illimitées')
+    : plan.max_organisations > 0
+      ? tn(plan.max_organisations, '{n} organisation en plus', '{n} organisations en plus')
+      : null
 
 /** Une formule telle que l'administrateur de la plateforme la règle (textes non traduits). */
 export interface PlanSettings {

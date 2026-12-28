@@ -20,7 +20,7 @@ import { useAuth } from '../auth/AuthContext'
 import { PenMark, SlipArt } from '../components/Motion'
 import { LangSwitch, num, t, tn } from '../i18n'
 import { bonFormats } from '../lib/imports'
-import { useOffer } from '../lib/billing'
+import { organisationsFact, useOffer } from '../lib/billing'
 import type { Offer, Plan } from '../lib/billing'
 
 // Tant que l'offre n'est pas chargée (ou si le serveur ne répond pas).
@@ -412,8 +412,9 @@ function PlanCard({
   const facts = [
     plan.max_shops === null ? t('Boutiques illimitées') : tn(plan.max_shops, '{n} boutique', '{n} boutiques'),
     plan.max_users === null ? t('Utilisateurs illimités') : tn(plan.max_users, '{n} utilisateur', '{n} utilisateurs'),
+    organisationsFact(plan),
     t('PrestaShop, WooCommerce et Shopify'),
-  ]
+  ].filter((fact) => fact !== null)
   const featured = plan.featured
   const buttonClass = `btn block ${featured ? 'primary' : 'ghost'}`
   return (

@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 
 from app.api.deps import Context, SessionDep, client_ip, require_role
 from app.billing import service, stripe
@@ -17,10 +17,9 @@ from app.models import (
     CreditBucket,
     CreditMovement,
     ImportBatch,
-    Membership,
     PlanCode,
     Role,
-    Shop,
+    Tenant,
     User,
 )
 from app.schemas.billing import (
@@ -43,14 +42,24 @@ router = APIRouter(prefix="/billing", tags=["abonnement"])
 
 ViewerCtx = Annotated[Context, Depends(require_role(Role.viewer))]
 AdminCtx = Annotated[Context, Depends(require_role(Role.admin))]
-OwnerCtx = Annotated[Context, Depends(require_role(Role.owner))]
+
+
+async def _account_owner(ctx: Annotated[Context, Depends(require_role(Role.owner))], session: SessionDep) -> Context:
+    """Propriétaire de l'organisation qui porte l'abonnement."""
+    if ctx.tenant.parent_id:
+        name = await session.scalar(select(Tenant.name).where(Tenant.id == ctx.tenant.parent_id))
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"L'abonnement se gère depuis l'organisation « {name} ».")
+    return ctx
+
+
+OwnerCtx = Annotated[Context, Depends(_account_owner)]
 
 
 def _plan_out(plan) -> PlanOut:
     return PlanOut(
         code=plan.code, name=plan.label, description=plan.text, price_eur=plan.price_eur,
         pages_per_month=plan.pages_per_month, max_shops=plan.max_shops, max_users=plan.max_users,
-        self_serve=plan.self_serve, featured=plan.featured,
+        max_organisations=plan.max_organisations, self_serve=plan.self_serve, featured=plan.featured,
     )
 
 
@@ -62,16 +71,16 @@ async def billing_overview(session, tenant_id: uuid.UUID, role: Role | None) -> 
     sub = await credits.get_subscription(session, tenant_id)
     offer = await platform.load(session)
     limits = credits.limits_of(sub, offer.plans)
-    shops = await session.scalar(select(func.count()).select_from(Shop).where(Shop.tenant_id == tenant_id))
-    users = await session.scalar(
-        select(func.count()).select_from(Membership)
-        .where(Membership.tenant_id == tenant_id, Membership.is_active.is_(True))
-    )
+    account = sub.tenant_id
+    unlimited = await credits.is_unlimited(session, account)
+    managed_by = None
+    if account != tenant_id:
+        managed_by = await session.scalar(select(Tenant.name).where(Tenant.id == account))
     recent = credits.now() - timedelta(days=90)
     buckets = await session.scalars(
         select(CreditBucket)
         .where(
-            CreditBucket.tenant_id == tenant_id,
+            CreditBucket.tenant_id == account,
             CreditBucket.granted > 0,
             or_(CreditBucket.expires_at.is_(None), CreditBucket.expires_at > recent),
         )
@@ -89,12 +98,16 @@ async def billing_overview(session, tenant_id: uuid.UUID, role: Role | None) -> 
         pages_per_month=limits.pages_per_month,
         max_shops=limits.max_shops,
         max_users=limits.max_users,
-        shops_used=shops or 0,
-        users_used=users or 0,
+        max_organisations=None if unlimited else limits.max_organisations,
+        organisations_used=await credits.organisations_used(session, account),
+        managed_by=managed_by,
+        shops_used=await credits.shops_used(session, account),
+        users_used=await credits.users_used(session, account),
         balance=await credits.balance(session, tenant_id),
-        unlimited=await credits.is_unlimited(session, tenant_id),
+        unlimited=unlimited,
         used_this_month=await credits.pages_used_since(session, tenant_id, credits.month_start()),
-        buckets=[BucketOut.model_validate(b, from_attributes=True) for b in buckets],
+        # Achats et paiements : visibles seulement dans l'organisation qui porte l'abonnement.
+        buckets=[] if managed_by else [BucketOut.model_validate(b, from_attributes=True) for b in buckets],
         plans=[_plan_out(p) for p in offer.plans.values() if p.visible or p.code == sub.plan],
         pack=_pack_out(offer.pack),
         trial_pages=offer.plans[PlanCode.trial].signup_pages,
@@ -102,7 +115,7 @@ async def billing_overview(session, tenant_id: uuid.UUID, role: Role | None) -> 
         max_upload_mb=offer.general.max_upload_mb,
         max_pages=offer.general.max_pages,
         portal_available=service.provider() == "stripe" and bool(sub.provider_customer_id),
-        can_manage=role == Role.owner,
+        can_manage=role == Role.owner and managed_by is None,
     )
 
 
@@ -132,22 +145,25 @@ async def list_movements(
 ) -> list[MovementOut]:
     rows = (
         await session.execute(
-            select(CreditMovement, ImportBatch.filename, User.full_name, User.email)
+            select(CreditMovement, ImportBatch.filename, User.full_name, User.email, Tenant.name)
+            .join(Tenant, Tenant.id == CreditMovement.tenant_id)
             .outerjoin(ImportBatch, ImportBatch.id == CreditMovement.import_id)
             .outerjoin(User, User.id == CreditMovement.user_id)
-            .where(CreditMovement.tenant_id == ctx.tenant.id)
+            .where(CreditMovement.tenant_id.in_(credits.group_of(ctx.tenant.id)))
             .order_by(CreditMovement.created_at.desc())
             .limit(limit)
         )
     ).all()
-    return [
-        MovementOut(
-            id=m.id, kind=m.kind, amount=m.amount, note=m.note, import_id=m.import_id,
-            import_filename=filename, page_number=m.page_number,
-            user_name=(name or email) if (name or email) else None, created_at=m.created_at,
-        )
-        for m, filename, name, email in rows
-    ]
+    out = []
+    for m, filename, name, email, tenant in rows:
+        # Page lue dans une organisation rattachée : son nom, sans le bon (il n'est pas visible d'ici).
+        here = m.tenant_id == ctx.tenant.id
+        out.append(MovementOut(
+            id=m.id, kind=m.kind, amount=m.amount, note=m.note if here else tenant,
+            import_id=m.import_id if here else None, import_filename=filename if here else None,
+            page_number=m.page_number, user_name=name or email or None, created_at=m.created_at,
+        ))
+    return out
 
 
 @router.post("/checkout", response_model=CheckoutOut)

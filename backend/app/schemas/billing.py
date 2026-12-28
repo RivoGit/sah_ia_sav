@@ -13,6 +13,7 @@ class PlanOut(BaseModel):
     pages_per_month: int | None
     max_shops: int | None
     max_users: int | None
+    max_organisations: int | None
     self_serve: bool
     description: str
     featured: bool
@@ -55,6 +56,11 @@ class BillingOut(BaseModel):
     pages_per_month: int | None
     max_shops: int | None
     max_users: int | None
+    # Organisations créées en plus de la première (None = sans limite, 0 = formule d'essai).
+    max_organisations: int | None
+    organisations_used: int
+    # Organisation qui porte l'abonnement, quand celle-ci y est rattachée.
+    managed_by: str | None = None
     shops_used: int
     users_used: int
     balance: int

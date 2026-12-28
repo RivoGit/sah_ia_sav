@@ -78,6 +78,13 @@ Droits de la clé webservice PrestaShop : `order_states` (GET), `orders` (GET), 
   organisation qui a d'autres utilisateurs, au dernier administrateur de la plateforme, et pendant une lecture.
 - Chaque organisation ne voit que ses données. En plus, un agent ou un utilisateur en lecture seule peut être
   limité à certaines boutiques (page Utilisateurs) : il ne voit que les imports et commandes de ces boutiques.
+- Un utilisateur peut appartenir à plusieurs organisations : à sa création (`POST /members`, `tenant_ids`), on coche
+  celles qu'il verra, puis les boutiques de chacune. Un administrateur ne propose que ses organisations ;
+  l'administrateur de la plateforme, toutes. Un compte déjà existant est rattaché et garde son mot de passe.
+- Organisations en plus (Paramètres → Mes organisations, `POST /tenant/organisations`) : à partir de la formule Starter,
+  autant que d'utilisateurs dans la formule (Starter 3, Pro 10, Business sans limite), aucune en essai ; sans limite pour
+  l'administrateur de la plateforme. Elles partagent l'abonnement, les crédits et les limites de celle qui les a créées
+  (`tenants.parent_id`) ; une même personne n'y compte qu'une fois.
 - Console de la plateforme (`/plateforme`, réservée aux comptes `is_superadmin`) : toutes les organisations,
   leur formule, leurs crédits et leur consommation ; offrir des crédits, régler une formule à la main
   (Business sur devis, limites sur mesure), bloquer un accès.

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, MetaData, Uuid, func
+from sqlalchemy import JSON, DateTime, MetaData, Uuid, func, or_
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -16,6 +16,12 @@ NAMING_CONVENTION = {
 
 # JSONB sur PostgreSQL, JSON ailleurs (tests SQLite).
 JSONType = JSON().with_variant(JSONB(), "postgresql")
+
+
+def contains(words: str, *columns):
+    """L'une des colonnes contient ces mots, tels quels (« % » et « _ » compris), sans tenir compte des majuscules."""
+    pattern = "%" + words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    return or_(*(column.ilike(pattern, escape="\\") for column in columns))
 
 
 class Base(DeclarativeBase):

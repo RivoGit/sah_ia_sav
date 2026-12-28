@@ -2627,6 +2627,49 @@ a.kpi {
   padding: 4px 0 0 26px;
 }
 
+.org-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+}
+
+.radio-list .shop-checks {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .danger-card > .card-head {
+    flex-wrap: wrap;
+  }
+
+  .danger-card > .card-head > :first-child,
+  .card.row-between > :first-child,
+  .card > .row-between > :first-child {
+    flex: 1 1 100%;
+  }
+
+  .danger-card > .card-head > .btn,
+  .card.row-between > .btn,
+  .card > .row-between > .btn {
+    margin-left: auto;
+  }
+}
+
+.tenant-choice {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
 .field-label {
   display: block;
   font-size: 13px;

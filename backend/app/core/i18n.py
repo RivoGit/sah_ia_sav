@@ -62,6 +62,9 @@ CATALOG: dict[str, str] = {
         "Only the SAH-IA platform administrator can assign the Administrator or Owner role.",
     "Rôle supérieur au vôtre": "Role higher than yours",
     "Cet utilisateur est déjà membre": "This user is already a member",
+    "Cet utilisateur est déjà membre de « {name} »": "This user is already a member of “{name}”",
+    "Organisation « {name} » : {message}": "Organization “{name}”: {message}",
+    "Indiquez le nom de l'organisation": "Enter the organization's name",
     "Vous ne pouvez pas vous désactiver": "You cannot disable yourself",
     "Vous êtes le seul administrateur de la plateforme : votre compte ne peut pas être supprimé, "
     "sinon plus personne ne pourrait la gérer.":
@@ -145,6 +148,18 @@ CATALOG: dict[str, str] = {
     "Votre formule {plan} permet {maximum} utilisateur(s) actif(s). "
     "Passez à une formule supérieure dans « Abonnement ».":
         "Your {plan} plan allows {maximum} active user(s). Upgrade your plan under “Subscription”.",
+    "Votre formule {plan} permet {maximum} organisation(s) supplémentaire(s). "
+    "Passez à une formule supérieure dans « Abonnement ».":
+        "Your {plan} plan allows {maximum} additional organization(s). Upgrade your plan under “Subscription”.",
+    "Créer d'autres organisations est possible à partir de la formule {plan}. "
+    "Passez à une formule supérieure dans « Abonnement ».":
+        "You can create more organizations from the {plan} plan upwards. Upgrade your plan under “Subscription”.",
+    "L'abonnement se gère depuis l'organisation « {name} ».":
+        "The subscription is managed from the organization “{name}”.",
+    "« {name} » porte l'abonnement de « {other} », encore utilisée par d'autres personnes : demandez à l'équipe "
+    "SAH-IA de nommer un autre propriétaire avant de supprimer votre compte.":
+        "“{name}” holds the subscription of “{other}”, which other people still use: ask the SAH-IA team to appoint "
+        "another owner before deleting your account.",
     # Imports
     "Import introuvable": "Import not found",
     "Ligne d'historique introuvable": "History entry not found",

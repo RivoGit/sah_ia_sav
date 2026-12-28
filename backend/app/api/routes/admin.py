@@ -6,8 +6,8 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, or_, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.orm import aliased, selectinload
 
 from app.api.deps import SessionDep, SuperadminCtx
 from app.api.routes.billing import billing_overview
@@ -15,6 +15,7 @@ from app.api.routes.members import get_membership, owner_count, to_out
 from app.billing import service
 from app.billing.plans import Pack, Plan
 from app.core.config import get_settings
+from app.db.base import contains
 from app.extraction import models as ai
 from app.models import (
     CreditBucket,
@@ -54,6 +55,7 @@ class TenantAdminOut(BaseModel):
     users: int
     shops: int
     imports: int
+    parent_name: str | None  # organisation dont elle utilise l'abonnement
 
 
 class TenantsPage(BaseModel):
@@ -95,17 +97,21 @@ async def list_tenants(
 ) -> TenantsPage:
     filters = []
     if words := (q or "").strip():
-        pattern = f"%{words.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')}%"
-        filters.append(or_(Tenant.name.ilike(pattern, escape="\\"), Tenant.slug.ilike(pattern, escape="\\")))
+        filters.append(contains(words, Tenant.name, Tenant.slug))
     total = await session.scalar(select(func.count()).select_from(Tenant).where(*filters)) or 0
     page = min(page, max(1, -(-total // page_size)))
+    parent = aliased(Tenant)
     rows = (await session.execute(
-        select(Tenant, Subscription).outerjoin(Subscription, Subscription.tenant_id == Tenant.id).where(*filters)
+        select(Tenant, Subscription, parent.name)
+        .outerjoin(parent, parent.id == Tenant.parent_id)
+        .outerjoin(Subscription, Subscription.tenant_id == func.coalesce(Tenant.parent_id, Tenant.id))
+        .where(*filters)
         .order_by(Tenant.created_at.desc(), Tenant.id).offset((page - 1) * page_size).limit(page_size)
     )).all()
 
     # Chiffres des seules organisations affichées.
-    ids = [t.id for t, _ in rows]
+    ids = [t.id for t, *_ in rows]
+    account_ids = [t.parent_id or t.id for t, *_ in rows]  # celles qui portent l'abonnement et les crédits
     since = credits.month_start()
     count = func.count()
     spent = (CreditMovement.kind.in_([MovementKind.debit, MovementKind.refund]), CreditMovement.created_at >= since)
@@ -114,22 +120,23 @@ async def list_tenants(
     imports = await _by_tenant(session, count, ImportBatch.tenant_id, ids)
     used = await _by_tenant(session, func.sum(CreditMovement.amount), CreditMovement.tenant_id, ids, *spent)
     balances = await _by_tenant(
-        session, func.sum(CreditBucket.remaining), CreditBucket.tenant_id, ids, CreditBucket.remaining > 0,
+        session, func.sum(CreditBucket.remaining), CreditBucket.tenant_id, account_ids, CreditBucket.remaining > 0,
         or_(CreditBucket.expires_at.is_(None), CreditBucket.expires_at > credits.now()),
     )
     unlimited = set(await session.scalars(
         select(Membership.tenant_id).join(User, User.id == Membership.user_id)
-        .where(Membership.tenant_id.in_(ids), *credits.PLATFORM_OWNER)
+        .where(Membership.tenant_id.in_(account_ids), *credits.PLATFORM_OWNER)
     ))
     plans = (await platform.load(session)).plans
     items = []
-    for t, sub in rows:
+    for t, sub, parent_name in rows:
+        account_id = t.parent_id or t.id
         plan = sub.plan if sub else PlanCode.trial  # sans ligne d'abonnement : en essai
         items.append(TenantAdminOut(
             id=t.id, name=t.name, slug=t.slug, is_active=t.is_active, created_at=t.created_at,
             plan=plan, plan_name=plans[plan].label, status=sub.status if sub else SubscriptionStatus.trialing,
-            provider=sub.provider if sub else None, balance=balances.get(t.id, 0),
-            unlimited=t.id in unlimited,
+            provider=sub.provider if sub else None, balance=balances.get(account_id, 0),
+            unlimited=account_id in unlimited, parent_name=parent_name,
             used_this_month=-used.get(t.id, 0), users=users.get(t.id, 0), shops=shops.get(t.id, 0),
             imports=imports.get(t.id, 0),
         ))
@@ -172,10 +179,17 @@ async def update_tenant(
     tenant = await _tenant(session, tenant_id)
     sub = await credits.get_subscription(session, tenant_id)
     data = body.model_dump(exclude_unset=True)
+    if tenant.parent_id and set(data) - {"is_active"}:
+        name = await session.scalar(select(Tenant.name).where(Tenant.id == tenant.parent_id))
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, f"L'abonnement se gère depuis l'organisation « {name} »."
+        )
     if body.is_active is not None:
-        if tenant_id == ctx.tenant.id and not body.is_active:
+        if tenant_id in (ctx.tenant.id, ctx.tenant.parent_id) and not body.is_active:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Vous ne pouvez pas bloquer votre propre organisation")
         tenant.is_active = body.is_active
+        # Celles qui utilisent son abonnement suivent.
+        await session.execute(update(Tenant).where(Tenant.parent_id == tenant_id).values(is_active=body.is_active))
     if body.plan is not None:
         sub.plan = body.plan
         sub.provider = sub.provider if sub.provider in ("stripe",) else "manual"

@@ -285,6 +285,11 @@ function PlanForm({ plan, devPages }: { plan: PlanSettings; devPages: number | n
         />
         {!trial && <StripeField value={draft.stripe_price} onChange={(stripe_price) => set({ stripe_price })} />}
       </div>
+      {!trial && (
+        <p className="muted small">
+          {t('Un client peut créer autant d’organisations en plus que d’utilisateurs. Aucune en essai.')}
+        </p>
+      )}
 
       {trial ? (
         devPages !== null && (

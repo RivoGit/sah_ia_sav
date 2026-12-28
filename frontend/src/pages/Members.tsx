@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
-import { dateTime, t } from '../i18n'
+import { SearchBox } from '../components/ListTools'
+import { dateTime, num, t } from '../i18n'
 import { api, roleLabel, ROLE_LEVEL } from '../lib/api'
 import type { Member, Role } from '../lib/api'
 import { membersQuery, shopsQuery } from '../lib/queries'
@@ -19,6 +20,7 @@ export default function Members() {
   const isAdmin = can('admin')
   const [showForm, setShowForm] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const members = useQuery(membersQuery)
   const shops = useQuery(shopsQuery)
@@ -63,22 +65,30 @@ export default function Members() {
           )}
         </div>
         {isAdmin && (
-          <button className="btn primary" onClick={() => setShowForm((v) => !v)}>
+          <button className="btn primary" onClick={() => {
+              setNotice(null)
+              setShowForm((v) => !v)
+            }}>
             <UserPlus size={16} /> {t('Ajouter')}
           </button>
         )}
       </header>
 
-      {showForm && (
+      {showForm && me && (
         <NewMemberForm
           roles={rolesFor()}
+          tenant={me.tenant}
           shops={shops.data ?? []}
-          onDone={() => {
+          onCancel={() => setShowForm(false)}
+          onDone={(message) => {
             setShowForm(false)
+            setNotice(message)
             void queryClient.invalidateQueries({ queryKey: ['members'] })
           }}
         />
       )}
+
+      {notice && <div className="alert success">{notice}</div>}
 
       {accessFor && (
         <section className="card stack">
@@ -222,7 +232,7 @@ function AccessFields({
   value,
   onChange,
 }: {
-  shops: Shop[]
+  shops: Pick<Shop, 'id' | 'name'>[]
   value: { all_shops: boolean; shop_ids: string[] }
   onChange: (v: { all_shops: boolean; shop_ids: string[] }) => void
 }) {
@@ -262,19 +272,137 @@ function AccessFields({
   )
 }
 
-function NewMemberForm({ roles, shops, onDone }: { roles: Role[]; shops: Shop[]; onDone: () => void }) {
+/** Organisation proposée, avec ses boutiques. */
+interface TenantChoice {
+  id: string
+  name: string
+  shops: Pick<Shop, 'id' | 'name'>[]
+}
+
+/** Choix des organisations visibles : celle où l'on se trouve, ou une sélection. */
+function TenantFields({
+  current,
+  value,
+  onChange,
+}: {
+  current: TenantChoice
+  value: TenantChoice[]
+  onChange: (v: TenantChoice[]) => void
+}) {
+  const [several, setSeveral] = useState(false)
+  const [q, setQ] = useState('')
+  const choices = useQuery({
+    queryKey: ['members', 'organisations', q],
+    queryFn: () => api<{ items: TenantChoice[]; total: number }>(`/members/organisations?${new URLSearchParams({ q })}`),
+    placeholderData: keepPreviousData,
+  })
+  const items = choices.data?.items ?? []
+  const total = choices.data?.total ?? 0
+  // Une seule organisation possible : rien à choisir.
+  if (!several && !q && total <= 1) return null
+
+  // Une organisation cochée reste visible même si la recherche ne la montre plus.
+  const shown = [...value.filter((v) => !items.some((i) => i.id === v.id)), ...items]
+  return (
+    <div className="span-2">
+      <span className="field-label">{t('Organisations visibles')}</span>
+      <div className="radio-list">
+        <label className="radio-item">
+          <input
+            type="radio"
+            checked={!several}
+            onChange={() => {
+              setSeveral(false)
+              setQ('')
+              onChange([current])
+            }}
+          />
+          <span>{t('Seulement {name}', { name: current.name })}</span>
+        </label>
+        <label className="radio-item">
+          <input type="radio" checked={several} onChange={() => setSeveral(true)} />
+          <span>{t('Choisir les organisations (seules celles cochées seront visibles)')}</span>
+        </label>
+      </div>
+      {several && (
+        <div className="tenant-choice">
+          {(q || total > 8) && <SearchBox value={q} placeholder={t('Rechercher une organisation')} onChange={setQ} />}
+          <div className="shop-checks">
+            {shown.map((item) => (
+              <label key={item.id} className="check-line">
+                <input
+                  type="checkbox"
+                  checked={value.some((v) => v.id === item.id)}
+                  onChange={(e) =>
+                    onChange(e.target.checked ? [...value, item] : value.filter((v) => v.id !== item.id))
+                  }
+                />
+                <span>{item.name}</span>
+              </label>
+            ))}
+            {items.length === 0 && !choices.isPending && <span className="muted small">{t('Aucune organisation trouvée.')}</span>}
+          </div>
+          {total > items.length && (
+            <p className="muted small">{t('{n} organisations au total : utilisez la recherche.', { n: num(total) })}</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NewMemberForm({
+  roles,
+  tenant,
+  shops,
+  onCancel,
+  onDone,
+}: {
+  roles: Role[]
+  tenant: { id: string; name: string }
+  shops: Shop[]
+  onCancel: () => void
+  onDone: (message: string) => void
+}) {
+  const current: TenantChoice = { id: tenant.id, name: tenant.name, shops }
   const [form, setForm] = useState({ email: '', full_name: '', role: 'agent' as Role, password: '' })
+  const [chosen, setChosen] = useState<TenantChoice[] | null>(null)
   const [access, setAccess] = useState({ all_shops: true, shop_ids: [] as string[] })
   const [error, setError] = useState<string | null>(null)
+  const tenants = chosen ?? [current]
+  // Avec plusieurs organisations, le nom de chacune évite de confondre leurs boutiques.
+  const choices = tenants.flatMap((o) =>
+    o.shops.map((s) => ({ id: s.id, name: tenants.length > 1 ? `${o.name} · ${s.name}` : s.name })),
+  )
   const create = useMutation({
     mutationFn: () =>
-      api<Member>('/members', { method: 'POST', body: JSON.stringify({ ...form, ...access }) }),
-    onSuccess: onDone,
+      api<Member & { existing: boolean }>('/members', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...form,
+          all_shops: access.all_shops,
+          // Boutique d'une organisation décochée entre-temps : retirée.
+          shop_ids: access.shop_ids.filter((id) => choices.some((s) => s.id === id)),
+          tenant_ids: tenants.map((o) => o.id),
+        }),
+      }),
+    onSuccess: (m) => {
+      const names = tenants.map((o) => o.name).join(', ')
+      onDone(
+        m.existing
+          ? t('{email} avait déjà un compte : il est ajouté à {names} et garde son mot de passe.', { email: m.email, names })
+          : t('{email} peut se connecter et voit : {names}.', { email: m.email, names }),
+      )
+    },
     onError: (e) => setError(e.message),
   })
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
+    if (tenants.length === 0) {
+      setError(t('Cochez au moins une organisation.'))
+      return
+    }
     setError(null)
     create.mutate()
   }
@@ -315,15 +443,16 @@ function NewMemberForm({ roles, shops, onDone }: { roles: Role[]; shops: Shop[];
           onChange={(e) => setForm({ ...form, password: e.target.value })}
         />
       </label>
+      <TenantFields current={current} value={tenants} onChange={setChosen} />
       {ROLE_LEVEL[form.role] < ROLE_LEVEL.admin && (
         <div className="span-2">
           <span className="field-label">{t('Boutiques visibles')}</span>
-          <AccessFields shops={shops} value={access} onChange={setAccess} />
+          <AccessFields shops={choices} value={access} onChange={setAccess} />
         </div>
       )}
       {error && <div className="alert error span-2">{error}</div>}
       <div className="span-2 actions">
-        <button type="button" className="btn ghost" onClick={onDone}>
+        <button type="button" className="btn ghost" onClick={onCancel}>
           {t('Annuler')}
         </button>
         <button className="btn primary" disabled={create.isPending}>

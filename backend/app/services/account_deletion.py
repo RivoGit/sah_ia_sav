@@ -37,6 +37,8 @@ LAST_ADMIN = ("Vous êtes le seul administrateur de la plateforme : votre compte
               "sinon plus personne ne pourrait la gérer.")
 ONLY_OWNER = ("Vous êtes le seul propriétaire de « {name} », utilisée par d'autres personnes : demandez à l'équipe "
               "SAH-IA de nommer un autre propriétaire avant de supprimer votre compte.")
+SHARED = ("« {name} » porte l'abonnement de « {other} », encore utilisée par d'autres personnes : demandez à l'équipe "
+          "SAH-IA de nommer un autre propriétaire avant de supprimer votre compte.")
 BUSY = "Un bon de « {name} » est en cours de traitement : attendez la fin avant de supprimer votre compte."
 
 
@@ -104,6 +106,12 @@ async def prepare(session: AsyncSession, user: User, *, lock: bool = False) -> P
                 paid=await _stripe_subscription(session, tenant.id) is not None,
                 accounts=list(accounts),
             ))
+    # Une organisation qui reste ne doit pas perdre l'abonnement et les crédits qu'elle utilise.
+    names = {c.tenant.id: c.tenant.name for c in plan.closing}
+    for other in await session.scalars(
+        select(Tenant).where(Tenant.parent_id.in_(names), Tenant.id.not_in(names)).order_by(Tenant.id)
+    ):
+        plan.blockers.append(SHARED.format(name=names[other.parent_id], other=other.name))
     return plan
 
 

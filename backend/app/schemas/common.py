@@ -99,6 +99,29 @@ class MemberOut(BaseModel):
     shop_ids: list[uuid.UUID] = []
 
 
+class MemberCreatedOut(MemberOut):
+    # L'adresse avait déjà un compte : il est rattaché et garde son mot de passe.
+    existing: bool = False
+
+
+class ShopChoice(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class TenantChoice(BaseModel):
+    """Organisation où l'on peut ajouter un utilisateur, avec ses boutiques."""
+
+    id: uuid.UUID
+    name: str
+    shops: list[ShopChoice]
+
+
+class TenantChoices(BaseModel):
+    items: list[TenantChoice]
+    total: int
+
+
 class MemberCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(default="", max_length=200)
@@ -106,6 +129,8 @@ class MemberCreate(BaseModel):
     password: str = Field(min_length=10, max_length=200)
     all_shops: bool = True
     shop_ids: list[uuid.UUID] = []
+    # Organisations visibles ; vide = celle où l'on se trouve.
+    tenant_ids: list[uuid.UUID] = Field(default=[], max_length=200)
 
 
 class MemberUpdate(BaseModel):

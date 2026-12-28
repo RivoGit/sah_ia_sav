@@ -23,8 +23,10 @@ from app.models import (
     PageStatus,
     PlanCode,
     Role,
+    Shop,
     Subscription,
     SubscriptionStatus,
+    Tenant,
     User,
 )
 from app.services import platform
@@ -56,17 +58,29 @@ def _usable(at: datetime):
     return or_(CreditBucket.expires_at.is_(None), CreditBucket.expires_at > at)
 
 
+async def account_of(session: AsyncSession, tenant_id: uuid.UUID) -> uuid.UUID:
+    """Organisation qui porte l'abonnement et les crédits : celle-ci, ou celle à laquelle elle est rattachée."""
+    return await session.scalar(select(Tenant.parent_id).where(Tenant.id == tenant_id)) or tenant_id
+
+
+def group_of(account_id: uuid.UUID):
+    """Toutes les organisations qui partagent cet abonnement."""
+    return select(Tenant.id).where(or_(Tenant.id == account_id, Tenant.parent_id == account_id))
+
+
 PLATFORM_OWNER = (Membership.role == Role.owner, Membership.is_active, User.is_superadmin, User.is_active)
 
 
 async def is_unlimited(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
     """Vrai pour une organisation dont le propriétaire est administrateur de la plateforme."""
+    tenant_id = await account_of(session, tenant_id)
     return bool(await session.scalar(select(exists().where(
         Membership.tenant_id == tenant_id, User.id == Membership.user_id, *PLATFORM_OWNER
     ))))
 
 
 async def balance(session: AsyncSession, tenant_id: uuid.UUID) -> int:
+    tenant_id = await account_of(session, tenant_id)
     total = await session.scalar(
         select(func.coalesce(func.sum(CreditBucket.remaining), 0)).where(
             CreditBucket.tenant_id == tenant_id, CreditBucket.remaining > 0, _usable(now())
@@ -76,6 +90,7 @@ async def balance(session: AsyncSession, tenant_id: uuid.UUID) -> int:
 
 
 async def usable_buckets(session: AsyncSession, tenant_id: uuid.UUID) -> list[CreditBucket]:
+    tenant_id = await account_of(session, tenant_id)
     rows = await session.scalars(
         select(CreditBucket)
         .where(CreditBucket.tenant_id == tenant_id, CreditBucket.remaining > 0, _usable(now()))
@@ -106,6 +121,7 @@ async def grant(
         return None
     if reference and await session.scalar(select(CreditBucket.id).where(CreditBucket.reference == reference)):
         return None
+    tenant_id = await account_of(session, tenant_id)
     bucket = CreditBucket(
         tenant_id=tenant_id, source=source, granted=amount, remaining=amount,
         expires_at=expires_at, reference=reference, note=note, created_by=user_id,
@@ -130,18 +146,19 @@ async def debit_page(session: AsyncSession, batch: ImportBatch, page: ImportPage
             import_id=batch.id, page_number=page.page_number, user_id=batch.created_by,
         ))
         return True
+    account_id = await account_of(session, batch.tenant_id)
     bucket = None
     for _ in range(5):
         bucket = await session.scalar(
             select(CreditBucket)
-            .where(CreditBucket.tenant_id == batch.tenant_id, CreditBucket.remaining > 0, _usable(now()))
+            .where(CreditBucket.tenant_id == account_id, CreditBucket.remaining > 0, _usable(now()))
             .order_by(CreditBucket.expires_at.is_(None), CreditBucket.expires_at, CreditBucket.created_at)
             .limit(1)
             .with_for_update()  # deux imports en parallèle ne dépensent pas le même crédit
             .execution_options(populate_existing=True)
         )
         # Lot vidé par un autre import pendant l'attente : un autre lot peut rester.
-        if bucket is not None or await balance(session, batch.tenant_id) == 0:
+        if bucket is not None or await balance(session, account_id) == 0:
             break
     if bucket is None:
         return False
@@ -183,7 +200,7 @@ async def refund_page(session: AsyncSession, batch: ImportBatch, page: ImportPag
     if bucket is None or (bucket.expires_at and aware(bucket.expires_at) <= now()):
         # Lot supprimé ou expiré entre-temps : le crédit rendu reste utilisable 30 jours.
         bucket = CreditBucket(
-            tenant_id=batch.tenant_id, source=CreditSource.refund, granted=0, remaining=0,
+            tenant_id=await account_of(session, batch.tenant_id), source=CreditSource.refund, granted=0, remaining=0,
             expires_at=now() + timedelta(days=30), note="Crédits rendus",
         )
         session.add(bucket)
@@ -206,9 +223,11 @@ async def refund_unfinished(session: AsyncSession, batch: ImportBatch, note: str
 
 
 async def pages_used_since(session: AsyncSession, tenant_id: uuid.UUID, since: datetime) -> int:
+    """Pages lues avec cet abonnement, toutes ses organisations comprises."""
+    account_id = await account_of(session, tenant_id)
     total = await session.scalar(
         select(func.coalesce(func.sum(CreditMovement.amount), 0)).where(
-            CreditMovement.tenant_id == tenant_id,
+            CreditMovement.tenant_id.in_(group_of(account_id)),
             CreditMovement.kind.in_([MovementKind.debit, MovementKind.refund]),
             CreditMovement.created_at >= since,
         )
@@ -230,11 +249,14 @@ class Limits:
     pages_per_month: int | None
     max_shops: int | None
     max_users: int | None
+    # À créer en plus de la première : autant que d'utilisateurs, aucune en essai ; None = sans limite.
+    max_organisations: int | None
     active: bool  # formule en cours (sinon limites de l'essai)
 
 
 async def get_subscription(session: AsyncSession, tenant_id: uuid.UUID) -> Subscription:
     """Formule de l'organisation ; une organisation sans ligne est considérée en essai."""
+    tenant_id = await account_of(session, tenant_id)
     sub = await session.scalar(select(Subscription).where(Subscription.tenant_id == tenant_id))
     if sub is None:
         sub = Subscription(tenant_id=tenant_id, plan=PlanCode.trial, status=SubscriptionStatus.trialing)
@@ -246,12 +268,14 @@ async def get_subscription(session: AsyncSession, tenant_id: uuid.UUID) -> Subsc
 def limits_of(sub: Subscription, plans: dict[PlanCode, Plan]) -> Limits:
     active = sub.status != SubscriptionStatus.canceled
     plan = plans[sub.plan if active else PlanCode.trial]
+    max_users = sub.custom_max_users if active and sub.custom_max_users is not None else plan.max_users
     return Limits(
         plan=plan,
         pages_per_month=(sub.custom_pages_per_month if active and sub.custom_pages_per_month is not None
                          else plan.pages_per_month),
         max_shops=sub.custom_max_shops if active and sub.custom_max_shops is not None else plan.max_shops,
-        max_users=sub.custom_max_users if active and sub.custom_max_users is not None else plan.max_users,
+        max_users=max_users,
+        max_organisations=max_users if plan.max_organisations != 0 else 0,
         active=active,
     )
 
@@ -260,12 +284,49 @@ class LimitReached(Exception):
     pass
 
 
-async def check_limit(session: AsyncSession, tenant_id: uuid.UUID, what: str, current: int) -> None:
+async def shops_used(session: AsyncSession, account_id: uuid.UUID) -> int:
+    return await session.scalar(
+        select(func.count()).select_from(Shop).where(Shop.tenant_id.in_(group_of(account_id)))
+    ) or 0
+
+
+async def users_used(session: AsyncSession, account_id: uuid.UUID, *, without: uuid.UUID | None = None) -> int:
+    """Personnes actives : la même dans plusieurs organisations du groupe ne compte qu'une fois."""
+    return await session.scalar(
+        select(func.count(Membership.user_id.distinct())).where(
+            Membership.tenant_id.in_(group_of(account_id)), Membership.is_active.is_(True),
+            *([Membership.user_id != without] if without else []),
+        )
+    ) or 0
+
+
+async def organisations_used(session: AsyncSession, account_id: uuid.UUID) -> int:
+    return await session.scalar(select(func.count()).select_from(Tenant).where(Tenant.parent_id == account_id)) or 0
+
+
+async def check_limit(
+    session: AsyncSession, tenant_id: uuid.UUID, what: str, user_id: uuid.UUID | None = None
+) -> None:
+    """Refuse un ajout de plus (« shops », « users » ou « organisations ») que la formule ne permet pas."""
     plans = (await platform.load(session)).plans
-    limits = limits_of(await get_subscription(session, tenant_id), plans)
-    maximum = limits.max_shops if what == "shops" else limits.max_users
+    account_id = await account_of(session, tenant_id)
+    limits = limits_of(await get_subscription(session, account_id), plans)
+    if what == "shops":
+        maximum, current, label = limits.max_shops, await shops_used(session, account_id), "boutique(s)"
+    elif what == "users":
+        maximum, current = limits.max_users, await users_used(session, account_id, without=user_id)
+        label = "utilisateur(s) actif(s)"
+    else:
+        maximum, current = limits.max_organisations, await organisations_used(session, account_id)
+        label = "organisation(s) supplémentaire(s)"
+        if maximum is not None and await is_unlimited(session, account_id):
+            maximum = None
+        if maximum == 0:
+            raise LimitReached(
+                f"Créer d'autres organisations est possible à partir de la formule {plans[PlanCode.starter].label}. "
+                "Passez à une formule supérieure dans « Abonnement »."
+            )
     if maximum is not None and current >= maximum:
-        label = "boutique(s)" if what == "shops" else "utilisateur(s) actif(s)"
         raise LimitReached(
             f"Votre formule {limits.plan.label} permet {maximum} {label}. "
             "Passez à une formule supérieure dans « Abonnement »."

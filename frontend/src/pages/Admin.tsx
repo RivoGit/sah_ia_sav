@@ -30,6 +30,8 @@ interface TenantRow {
   users: number
   shops: number
   imports: number
+  /** Organisation dont elle utilise l'abonnement et les crédits. */
+  parent_name: string | null
 }
 
 export interface TenantsPage {
@@ -163,12 +165,15 @@ function Tenants() {
                     <div className="muted small">
                       {row.slug} · {t('depuis le {date}', { date: date(row.created_at) })}
                     </div>
+                    {row.parent_name && (
+                      <div className="muted small">{t('abonnement de {name}', { name: row.parent_name })}</div>
+                    )}
                   </td>
                   <td>
                     <select
                       value={row.plan}
                       onChange={(e) => update.mutate({ id: row.id, body: { plan: e.target.value } })}
-                      disabled={update.isPending}
+                      disabled={update.isPending || !!row.parent_name}
                       aria-label={t('Formule de {name}', { name: row.name })}
                     >
                       {plans ? (

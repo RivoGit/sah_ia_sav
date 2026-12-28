@@ -30,6 +30,11 @@ class Plan:
     old_stripe_prices: tuple[str, ...] = ()
 
     @property
+    def max_organisations(self) -> int | None:
+        """Organisations à créer en plus de la première : aucune en essai, sinon autant que d'utilisateurs."""
+        return 0 if self.code == PlanCode.trial else self.max_users
+
+    @property
     def label(self) -> str:
         return self.name_en if self.name_en and current_lang.get() == "en" else self.name
 

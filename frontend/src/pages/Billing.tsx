@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { dateTime, num, t, tn } from '../i18n'
 import { api } from '../lib/api'
-import { euros, formatDate, limit, SOURCE_LABEL, STATUS_LABEL, useBilling } from '../lib/billing'
+import { euros, formatDate, limit, organisationsFact, SOURCE_LABEL, STATUS_LABEL, useBilling } from '../lib/billing'
 import type { Billing as BillingData, CheckoutResult, Plan, PlanCode } from '../lib/billing'
 import { movementsQuery } from '../lib/queries'
 import { CountUp } from '../components/Motion'
@@ -106,6 +106,13 @@ export default function Billing() {
           )}
         </div>
       )}
+      {b.managed_by && (
+        <div className="alert info">
+          {t('Cette organisation utilise l’abonnement et les crédits de « {name} » : ils se gèrent depuis celle-ci.', {
+            name: b.managed_by,
+          })}
+        </div>
+      )}
       {b.provider === null && b.can_manage && (
         <div className="alert warn">{t('Le paiement en ligne n’est pas encore configuré sur ce serveur.')}</div>
       )}
@@ -144,7 +151,8 @@ export default function Billing() {
           <span className="kpi-label">{b.cancel_at_period_end ? t('Fin de l’abonnement') : t('Prochain renouvellement')}</span>
           <span className="kpi-value small-value">{paid ? formatDate(b.current_period_end) : '—'}</span>
           <span className="kpi-hint">
-            {t('Boutiques')} {b.shops_used}/{limit(b.max_shops)} · {t('Utilisateurs')} {b.users_used}/{limit(b.max_users)}
+            {t('Boutiques')} {b.shops_used}/{limit(b.max_shops)} · {t('Utilisateurs')} {b.users_used}/{limit(b.max_users)} ·{' '}
+            {t('Organisations en plus')} {b.organisations_used}/{limit(b.max_organisations)}
           </span>
         </div>
       </section>
@@ -350,6 +358,11 @@ function PlanCard({
           <Check size={14} />{' '}
           {plan.max_users === null ? t('Utilisateurs illimités') : tn(plan.max_users, '{n} utilisateur', '{n} utilisateurs')}
         </li>
+        {organisationsFact(plan) && (
+          <li>
+            <Check size={14} /> {organisationsFact(plan)}
+          </li>
+        )}
       </ul>
       <div className="plan-action">
         {current ? (
