@@ -5,8 +5,7 @@
 name: sahia-sav
 
 x-backend: &backend
-  build: ./backend
-  image: sahia-sav-backend
+  image: sahia-sav-backend # construite par le service « secrets », le premier lancé
   restart: unless-stopped
   init: true
   environment: &backend-env
