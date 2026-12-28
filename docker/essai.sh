@@ -36,7 +36,7 @@ curl -fsS -H "Authorization: Bearer $token" "$site/api/v1/admin/tenants" | grep 
 grep -q "$(secret secrets/admin_password)" <(secret secrets/ACCES_ADMIN.txt) || fail "ACCES_ADMIN.txt ne donne pas le mot de passe"
 ok "compte administrateur"
 
-docker compose exec -T worker python -c "
+docker compose exec -T worker python -m scripts.with_secrets python -c "
 from app.connectors.prestashop import PrestaShopConnector
 from app.connectors.base import ConnectorError
 import asyncio
