@@ -188,7 +188,7 @@ async def test_ai_models_show_price_and_reject_unusable_ones(client, seed, sessi
     # Sans page lue : 7 100 jetons envoyés, 650 reçus, convertis en euros.
     terra = models["gpt-6.1-terra"]
     assert terra["measured_pages"] == 0
-    assert terra["credit_cost_eur"] == round((7100 * 1 + 650 * 5) / 1e6 / 1.07, 5)
+    assert terra["credit_cost_eur"] == round((7100 * 1 + 650 * 5) / 1e6 / 1.07, 7)
 
     async def save(model: str, effort: str = "low", lang: str = "fr"):
         body = {**out["general"], "openai_model": model, "openai_reasoning_effort": effort}
@@ -217,4 +217,4 @@ async def test_ai_models_show_price_and_reject_unusable_ones(client, seed, sessi
         await s.commit()
     models = {m["id"]: m for m in (await client.get("/admin/settings", headers=h)).json()["ai"]["models"]}
     assert models["gpt-6.2-sol"]["measured_pages"] == 20
-    assert models["gpt-6.2-sol"]["credit_cost_eur"] == round(0.012 / 1.07, 5)
+    assert models["gpt-6.2-sol"]["credit_cost_eur"] == round(0.012 / 1.07, 7)

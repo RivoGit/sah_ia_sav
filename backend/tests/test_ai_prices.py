@@ -108,10 +108,33 @@ async def test_monthly_check_updates_the_displayed_cost(client, seed, sessionmak
     terra = next(m for m in out["models"] if m["id"] == "gpt-6.1-terra")
     assert (terra["input_usd"], terra["previous_input_usd"], terra["previous_output_usd"]) == (2, 1, 5)
     assert terra["changed_on"] == out["checked_on"] == datetime.now(UTC).date().isoformat()
-    assert terra["credit_cost_eur"] == round((7100 * 2 + 650 * 10) / 1e6 / 1.0695, 5)
+    assert terra["credit_cost_eur"] == round((7100 * 2 + 650 * 10) / 1e6 / 1.0695, 7)
     async with sessionmaker() as s:
         logs = list(await s.scalars(select(AuditLog).where(AuditLog.action == "admin.ai_prices_updated")))
         assert [x.data for x in logs] == [{"gpt-6.1-terra": [[1.0, 5.0], [2.0, 10.0]]}]
+
+
+async def test_admin_is_told_once_about_a_price_change(client, seed, sessionmaker, web):
+    h = await _admin(client, sessionmaker)
+    await client.post("/admin/settings/ai-prices", headers=h)
+    assert (await client.get("/admin/price-alert", headers=h)).json() == {"at": None, "models": []}
+    web.price("$2.00 | $10.00")
+    await client.post("/admin/settings/ai-prices", headers=h)
+    alert = (await client.get("/admin/price-alert", headers=h)).json()
+    assert [m["id"] for m in alert["models"]] == ["gpt-6.1-terra"]
+    assert alert["models"][0]["cost_after"] == pytest.approx(2 * alert["models"][0]["cost_before"], abs=1e-6)
+    # Un relevé sans changement ne fait pas disparaître l'annonce.
+    await client.post("/admin/settings/ai-prices", headers=h)
+    assert (await client.get("/admin/price-alert", headers=h)).json() == alert
+
+    r = await client.post("/admin/price-alert/seen", headers=h, json={"at": alert["at"]})
+    assert r.status_code == 204
+    assert (await client.get("/admin/price-alert", headers=h)).json()["at"] is None
+    # Nouveau changement : nouvelle annonce, même si l'ancienne est marquée vue après coup.
+    web.price("$3.00 | $15.00")
+    await client.post("/admin/settings/ai-prices", headers=h)
+    await client.post("/admin/price-alert/seen", headers=h, json={"at": alert["at"]})
+    assert (await client.get("/admin/price-alert", headers=h)).json()["at"] > alert["at"]
 
 
 async def test_failure_keeps_the_last_prices(client, seed, sessionmaker, web):
@@ -143,4 +166,8 @@ async def test_model_removed_from_the_page_is_flagged(client, seed, sessionmaker
 async def test_reserved_to_platform_admin(client, seed, web):
     owner = await login(client, "owner@galerie-a.fr")
     assert (await client.post("/admin/settings/ai-prices", headers=owner)).status_code == 403
+    assert (await client.get("/admin/price-alert", headers=owner)).status_code == 403
+    seen = {"at": "2027-01-01T00:00:00+00:00"}
+    assert (await client.post("/admin/price-alert/seen", headers=owner, json=seen)).status_code == 403
+    assert (await client.get("/admin/price-alert")).status_code == 401
     assert web.calls == 0

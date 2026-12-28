@@ -1,11 +1,12 @@
 """Console de l'administrateur de la plateforme SAH-IA (toutes les organisations)."""
 
 import uuid
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AwareDatetime, BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import aliased, selectinload
 
@@ -334,11 +335,27 @@ async def _ai_prices(session) -> AiPricesOut:
         change = current.changes.get(m.id)
         models.append(AiModelOut(
             **m.__dict__, credit_cost_eur=cost, measured_pages=pages, listed=m.id not in current.missing,
-            changed_on=change and change.day, previous_input_usd=change and change.input_usd,
+            changed_on=change and change.at.date(), previous_input_usd=change and change.input_usd,
             previous_output_usd=change and change.output_usd,
         ))
     return AiPricesOut(models=models, checked_on=current.checked_on, usd_per_eur=current.usd_per_eur,
                        failed=current.failed)
+
+
+class PriceChangeOut(BaseModel):
+    id: str
+    in_use: bool  # modèle choisi dans les réglages
+    cost_before: float  # coût d'un crédit, en euros, au taux de change du jour
+    cost_after: float
+
+
+class PriceAlertOut(BaseModel):
+    at: datetime | None  # dernier changement ; None : rien à annoncer
+    models: list[PriceChangeOut]
+
+
+class PriceAlertSeenIn(BaseModel):
+    at: AwareDatetime
 
 
 def _check_model(name: str, effort: str) -> None:
@@ -433,6 +450,30 @@ async def refresh_ai_prices(ctx: SuperadminCtx, session: SessionDep) -> Platform
     except ai_prices.PricesUnavailable as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
     return await _settings_out(session)
+
+
+@router.get("/price-alert", response_model=PriceAlertOut)
+async def price_alert(ctx: SuperadminCtx, session: SessionDep) -> PriceAlertOut:
+    """Changements de prix d'OpenAI que cet administrateur n'a pas encore vus."""
+    changes = await ai_prices.unseen_changes(session, ctx.user)
+    if not changes:
+        return PriceAlertOut(at=None, models=[])
+    current = await ai_prices.load(session)
+    in_use = (await platform.load(session)).general.openai_model
+    models = []
+    for m in current.models:
+        if change := changes.get(m.id):
+            old = replace(m, input_usd=change.input_usd, output_usd=change.output_usd)
+            before, _ = await ai.cost_per_page(session, old, current.usd_per_eur)
+            after, _ = await ai.cost_per_page(session, m, current.usd_per_eur)
+            models.append(PriceChangeOut(id=m.id, in_use=m.id == in_use, cost_before=before, cost_after=after))
+    models.sort(key=lambda m: not m.in_use)
+    return PriceAlertOut(at=max(c.at for c in changes.values()), models=models)
+
+
+@router.post("/price-alert/seen", status_code=status.HTTP_204_NO_CONTENT)
+async def price_alert_seen(body: PriceAlertSeenIn, ctx: SuperadminCtx, session: SessionDep) -> None:
+    await ai_prices.mark_seen(session, ctx.user, body.at)
 
 
 @router.put("/settings/plans/{code}", response_model=PlatformSettingsOut)

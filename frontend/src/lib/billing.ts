@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { date, getLang, labels, t, texts, tn } from '../i18n'
+import { date, getLang, labels, locale, t, texts, tn } from '../i18n'
 import { api } from './api'
 import { billingQuery, settingsQuery } from './queries'
 
@@ -132,6 +132,23 @@ export interface AiPrices {
   usd_per_eur: number
   /** La dernière vérification n'a pas abouti. */
   failed: boolean
+}
+
+/** Changement de prix d'OpenAI pas encore vu par l'administrateur (`at` nul : rien à annoncer). */
+export interface PriceAlert {
+  at: string | null
+  models: { id: string; in_use: boolean; cost_before: number; cost_after: number }[]
+}
+
+/** Montant court dans la langue affichée, avec assez de décimales pour les très petits coûts. */
+export function money(value: number, currency: 'EUR' | 'USD', digits = 2) {
+  return new Intl.NumberFormat(locale(), {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: digits,
+  }).format(value)
 }
 
 export interface PlatformSettings {

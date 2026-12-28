@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.extraction.models import MODELS, PRICES_DATE, USD_PER_EUR, AiModel
-from app.models import PlatformSetting
+from app.models import PlatformSetting, User
 from app.services import audit
 
 log = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ class PricesUnavailable(Exception):
 class Change:
     """Dernier changement de prix d'un modèle."""
 
-    day: date
+    at: datetime
     input_usd: float  # prix d'avant
     output_usd: float
 
@@ -72,7 +72,7 @@ def _from(value: dict | None) -> AiPrices:
         checked_on=datetime.fromisoformat(checked).date() if checked else PRICES_DATE,
         failed=bool(value.get("failed")),
         changes={
-            model: Change(date.fromisoformat(c["day"]), *c["before"])
+            model: Change(datetime.fromisoformat(c["at"]), *c["before"])
             for model, c in (value.get("changes") or {}).items()
         },
         missing=frozenset(value.get("missing") or ()),
@@ -82,6 +82,25 @@ def _from(value: dict | None) -> AiPrices:
 async def load(session: AsyncSession) -> AiPrices:
     row = await session.get(PlatformSetting, KEY)
     return _from(row.value if row else None)
+
+
+async def unseen_changes(session: AsyncSession, user: User) -> dict[str, Change]:
+    """Changements de prix que cet administrateur n'a pas encore marqués comme vus."""
+    row = await session.get(PlatformSetting, KEY)
+    value = row.value if row else {}
+    seen = (value.get("seen") or {}).get(str(user.id))
+    # Compte créé après un changement : il n'y a rien à lui annoncer.
+    since = datetime.fromisoformat(seen) if seen else user.created_at
+    since = since if since.tzinfo else since.replace(tzinfo=UTC)
+    return {model: change for model, change in _from(value).changes.items() if change.at > since}
+
+
+async def mark_seen(session: AsyncSession, user: User, at: datetime) -> None:
+    """`at` : date du changement affiché ; un changement plus récent sera donc encore annoncé."""
+    row = await session.get(PlatformSetting, KEY, with_for_update=True, populate_existing=True)
+    if row is not None:
+        row.value = {**row.value, "seen": (row.value.get("seen") or {}) | {str(user.id): at.isoformat()}}
+        await session.commit()
 
 
 # --- Lecture des deux pages -----------------------------------------------------------------------
@@ -160,8 +179,7 @@ async def refresh(session: AsyncSession, user_id: uuid.UUID | None = None) -> Ai
         value["usd_per_eur"] = rate
     if prices is not None:
         old = {m.id: (m.input_usd, m.output_usd) for m in before.models}
-        today = now.date().isoformat()
-        changed = {k: {"day": today, "before": list(old[k])} for k, v in prices.items() if v != old[k]}
+        changed = {k: {"at": now.isoformat(), "before": list(old[k])} for k, v in prices.items() if v != old[k]}
         value |= {
             "prices": {k: list(v) for k, v in (old | prices).items()},
             "missing": sorted(old.keys() - prices.keys()),

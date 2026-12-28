@@ -22,6 +22,7 @@ import { prepareMenu, preparePage } from '../lib/queries'
 import { DEV_VERIFY_KEY } from '../pages/Signup'
 import { slide } from '../lib/motion'
 import { CountUp } from './Motion'
+import PriceAlert from './PriceAlert'
 
 const NAV = [
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
@@ -202,6 +203,7 @@ export default function Layout() {
         {!me.user.email_verified_at && <VerifyBanner />}
         <Outlet />
       </main>
+      {me.user.is_superadmin && <PriceAlert />}
     </div>
   )
 }

@@ -2,9 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, CircleAlert, Eye, EyeOff, PackagePlus, RefreshCw, Star } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { date, locale, num, t, tn } from '../i18n'
+import { date, num, t, tn } from '../i18n'
 import { api } from '../lib/api'
-import { euros, planName, usePlatformSettings } from '../lib/billing'
+import { euros, money, planName, usePlatformSettings } from '../lib/billing'
 import type { AiModel, AiPrices, GeneralSettings, PackSettings, PlanSettings, PlatformSettings } from '../lib/billing'
 import Waiting from '../components/Loader'
 
@@ -196,7 +196,12 @@ export function PlansPanel() {
           </p>
           <div className="settings-grid">
             {settings.plans.map((plan) => (
-              <PlanForm key={plan.code} plan={plan} devPages={settings.services.dev_trial_pages} />
+              <PlanForm
+                key={plan.code}
+                plan={plan}
+                devPages={settings.services.dev_trial_pages}
+                creditCost={settings.ai.models.find((m) => m.id === settings.general.openai_model)?.credit_cost_eur}
+              />
             ))}
             <PackForm pack={settings.pack} />
           </div>
@@ -206,7 +211,16 @@ export function PlansPanel() {
   )
 }
 
-function PlanForm({ plan, devPages }: { plan: PlanSettings; devPages: number | null }) {
+function PlanForm({
+  plan,
+  devPages,
+  creditCost,
+}: {
+  plan: PlanSettings
+  devPages: number | null
+  /** Coût de l'IA par crédit ; absent si le prix du modèle utilisé n'est pas connu. */
+  creditCost: number | undefined
+}) {
   const form = useDraft(`plans/${plan.code}`, plan)
   const { draft, set } = form
   const trial = plan.code === 'trial'
@@ -286,6 +300,14 @@ function PlanForm({ plan, devPages }: { plan: PlanSettings; devPages: number | n
         />
         {!trial && <StripeField value={draft.stripe_price} onChange={(stripe_price) => set({ stripe_price })} />}
       </div>
+      {creditCost !== undefined && !!draft.price_eur && !!draft.pages_per_month && (
+        <p className="ai-share">
+          {t('Coût de l’IA si tous les crédits sont utilisés : {cost} par mois, soit {share} % du prix.', {
+            cost: money(creditCost * draft.pages_per_month, 'EUR'),
+            share: num(Math.round(((creditCost * draft.pages_per_month) / draft.price_eur) * 100)),
+          })}
+        </p>
+      )}
       {!trial && (
         <p className="muted small">
           {t('Un client peut créer autant d’organisations en plus que d’utilisateurs. Aucune en essai.')}
@@ -363,17 +385,6 @@ export function GeneralPanel() {
   )
 }
 
-/** Montant court dans la langue affichée, avec assez de décimales pour les très petits coûts. */
-function money(value: number, currency: 'EUR' | 'USD', digits = 2) {
-  return new Intl.NumberFormat(locale(), {
-    style: 'currency',
-    currency,
-    currencyDisplay: 'narrowSymbol',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: digits,
-  }).format(value)
-}
-
 function modelText(model: AiModel) {
   if (model.id === 'gpt-6-luna') return t('Le moins cher. À essayer sur vos bons : il peut manquer des marques écrites à la main.')
   if (model.id === 'gpt-6.1-terra') return t('Bon équilibre : conçu pour lire les images, à prix doux.')
@@ -386,7 +397,10 @@ function PriceCheck({ ai }: { ai: AiPrices }) {
   const queryClient = useQueryClient()
   const check = useMutation({
     mutationFn: () => api<PlatformSettings>('/admin/settings/ai-prices', { method: 'POST' }),
-    onSuccess: (data) => queryClient.setQueryData(['admin', 'settings'], data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['admin', 'settings'], data)
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'price-alert'] })
+    },
   })
   return (
     <div className="price-check">

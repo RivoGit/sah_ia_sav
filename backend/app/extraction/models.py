@@ -62,4 +62,4 @@ async def cost_per_page(session: AsyncSession, model: AiModel, usd_per_eur: floa
     if pages < MIN_PAGES:
         pages, tokens_in, tokens_out = 0, TYPICAL_INPUT, TYPICAL_OUTPUT
     usd = (float(tokens_in) * model.input_usd + float(tokens_out) * model.output_usd) / 1_000_000
-    return round(usd / usd_per_eur, 5), pages
+    return round(usd / usd_per_eur, 7), pages

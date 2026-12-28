@@ -126,12 +126,15 @@ async def test_normal_stop_gives_the_import_back(client, seed, sessionmaker):
     async with sessionmaker() as s:
         taken = await queue.claim_next(s)
 
+    reading = asyncio.Event()
+
     class Slow(FakeExtractor):
         async def extract(self, *args, **kwargs):
+            reading.set()
             await asyncio.sleep(3600)
 
     work = asyncio.create_task(_work(sessionmaker, Slow([PAGE_DE]), taken))
-    await asyncio.sleep(0.5)
+    await asyncio.wait_for(reading.wait(), 60)  # une durée fixe serait trop courte sur un ordinateur chargé
     work.cancel()
     await asyncio.gather(work, return_exceptions=True)
     batch = await _get(sessionmaker, import_id)
