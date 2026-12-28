@@ -44,7 +44,7 @@ async def test_plan_change_is_applied_everywhere(client, seed, sessionmaker, set
     h = await _admin(client, sessionmaker)
     customer = _auth((await _signup(client))["access_token"])
     r = await _set_plan(client, h, "starter", name_fr="Découverte", name_en="Discovery", price_eur=45,
-                        pages_per_month=600, max_shops=3, featured=True)
+                        pages_per_month=600, max_shops=4, featured=True)
     assert r.status_code == 200, r.text
 
     offer = (await client.get("/billing/offer")).json()
@@ -61,14 +61,14 @@ async def test_plan_change_is_applied_everywhere(client, seed, sessionmaker, set
     detail = (await client.get(f"/billing/simulated/{r.json()['id']}", headers=customer)).json()
     assert detail["amount_eur"] == 45
     out = (await client.post(f"/billing/simulated/{r.json()['id']}/complete", headers=customer)).json()
-    assert out["balance"] == 30 + 600 and out["max_shops"] == 3
+    assert out["balance"] == 30 + 600 and out["max_shops"] == 4
     assert "Découverte" in out["buckets"][0]["note"] or "Découverte" in out["buckets"][1]["note"]
     assert (await _plan(client, h, "starter"))["subscribers"] == 1
 
     # Limites tout de suite, pages au mois suivant.
-    assert (await _set_plan(client, h, "starter", pages_per_month=700, max_shops=4)).status_code == 200
+    assert (await _set_plan(client, h, "starter", pages_per_month=700, max_shops=5)).status_code == 200
     out = (await client.get("/billing", headers=customer)).json()
-    assert out["max_shops"] == 4 and out["balance"] == 30 + 600
+    assert out["max_shops"] == 5 and out["balance"] == 30 + 600
     assert (await client.post("/billing/simulated/renew", headers=customer)).json()["balance"] == 30 + 600 + 700
 
     # Un client paie cette formule : on ne peut pas retirer ses pages.

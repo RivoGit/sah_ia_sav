@@ -82,9 +82,7 @@ async def test_trial_limits(client, seed, settings, shop_server):
                                           "api_key": "CLE-TEST-ABCDEFGH12345678"}, headers=h)
     assert r.status_code == 402 and "Essai" in r.json()["detail"]
     r = await client.post("/members", json={"email": "a1@client.fr", "password": PASSWORD}, headers=h)
-    assert r.status_code == 201
-    r = await client.post("/members", json={"email": "a2@client.fr", "password": PASSWORD}, headers=h)
-    assert r.status_code == 402
+    assert r.status_code == 402 and "Essai permet 1 utilisateur" in r.json()["detail"]  # le propriétaire seul
 
 
 # ---------- Crédits consommés à l'usage ----------
@@ -142,7 +140,7 @@ async def test_simulated_subscription_lifecycle(client, seed, settings):
     r = await client.post(f"/billing/simulated/{checkout['id']}/complete", headers=h)
     out = r.json()
     assert (out["plan"]["code"], out["status"], out["balance"]) == ("starter", "active", 30 + 500)
-    assert out["max_shops"] == 2 and out["current_period_end"]
+    assert out["max_shops"] == 3 and out["current_period_end"]
     assert (await client.post(f"/billing/simulated/{checkout['id']}/complete", headers=h)).status_code == 409
 
     # Passage à Pro en cours de mois : on complète jusqu'à 1 500 pages, une seule fois.
@@ -343,4 +341,7 @@ async def test_offer_is_public(client):
         "trial": 0, "starter": 39, "pro": 99, "business": None,
     }
     assert body["pack"]["price_eur"] == 35
+    assert {p["code"]: (p["max_shops"], p["max_users"]) for p in body["plans"]} == {
+        "trial": (1, 1), "starter": (3, 3), "pro": (8, 10), "business": (None, None),
+    }
     assert body["trial_pages"] == 50  # offre publique, pas les crédits de développement

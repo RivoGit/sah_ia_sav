@@ -116,14 +116,14 @@ async def test_ordinary_admin_stays_in_his_organisations(client, seed, shops, se
 
 
 async def test_user_limit_names_the_organisation(client, seed, boss, sessionmaker):
-    await _plan(sessionmaker, seed["b"], PlanCode.trial)
+    await _plan(sessionmaker, seed["b"], PlanCode.starter)
     codes = []
     for n in range(4):
         r = await client.post("/members", headers=boss, json=NEW | {
             "email": f"u{n}@exemple.fr", "tenant_ids": [str(seed["a"]), str(seed["b"])]})
         codes.append(r.status_code)
     assert codes[0] == 201 and codes[-1] == 402
-    assert r.json()["detail"].startswith("Organisation « Boutique B » : Votre formule Essai permet")
+    assert r.json()["detail"].startswith("Organisation « Boutique B » : Votre formule Starter permet")
     members = (await client.get("/members", headers=boss)).json()
     assert len(members) == 2 + codes.count(201)  # le refus n'a rien ajouté dans A non plus
 
@@ -172,6 +172,8 @@ async def test_shared_subscription_and_credits(client, seed, sessionmaker, shops
     async with sessionmaker() as s:
         before = await credits.balance(s, seed["a"])
         await credits.grant(s, seed["a"], 20, CreditSource.manual)
+        s.add(Shop(tenant_id=child_id, name="Boutique F1", platform=Platform.prestashop, base_url="https://x.test",
+                   api_key_encrypted="x", api_key_hint="x"))  # la troisième : 2 dans A, 1 ici
         batch = ImportBatch(tenant_id=child_id, filename="x.pdf", file_sha256="0" * 64, file_size=1, page_count=1,
                             created_by=seed["owner"])
         page = ImportPage(page_number=1)

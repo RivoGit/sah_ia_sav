@@ -45,17 +45,17 @@ class Plan:
 
 PLANS: dict[PlanCode, Plan] = {
     PlanCode.trial: Plan(
-        PlanCode.trial, "Essai", 0, None, 1, 2, False,
+        PlanCode.trial, "Essai", 0, None, 1, 1, False,
         "Crédits offerts à l'inscription pour découvrir l'application.",
         name_en="Trial", description_en="Free credits on sign-up to try the app.",
     ),
     PlanCode.starter: Plan(
-        PlanCode.starter, "Starter", 39, 500, 2, 3, True,
+        PlanCode.starter, "Starter", 39, 500, 3, 3, True,
         "Pour une boutique qui traite quelques centaines de bons par mois.",
         name_en="Starter", description_en="For a shop that handles a few hundred slips a month.",
     ),
     PlanCode.pro: Plan(
-        PlanCode.pro, "Pro", 99, 1500, 5, 10, True,
+        PlanCode.pro, "Pro", 99, 1500, 8, 10, True,
         "Pour les équipes SAV avec plusieurs boutiques.",
         name_en="Pro", description_en="For customer service teams with several shops.", featured=True,
     ),
