@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { t } from '../i18n'
 import { api, tokenStore } from '../lib/api'
 import type { Tenant, Token } from '../lib/api'
+import DeleteAccount from './DeleteAccount'
 
 export default function Settings() {
   const { me, can } = useAuth()
@@ -18,6 +19,7 @@ export default function Settings() {
         {can('admin') && me && <TenantForm initialName={me.tenant.name} />}
         <PasswordForm />
       </div>
+      <DeleteAccount />
     </div>
   )
 }

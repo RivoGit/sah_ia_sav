@@ -63,6 +63,17 @@ CATALOG: dict[str, str] = {
     "Rôle supérieur au vôtre": "Role higher than yours",
     "Cet utilisateur est déjà membre": "This user is already a member",
     "Vous ne pouvez pas vous désactiver": "You cannot disable yourself",
+    "Vous êtes le seul administrateur de la plateforme : votre compte ne peut pas être supprimé, "
+    "sinon plus personne ne pourrait la gérer.":
+        "You are the only platform administrator: your account cannot be deleted, "
+        "otherwise nobody could manage it.",
+    "Vous êtes le seul propriétaire de « {name} », utilisée par d'autres personnes : demandez à l'équipe "
+    "SAH-IA de nommer un autre propriétaire avant de supprimer votre compte.":
+        "You are the only owner of “{name}”, which other people use: ask the SAH-IA team to name another owner "
+        "before deleting your account.",
+    "Un bon de « {name} » est en cours de traitement : attendez la fin avant de supprimer votre compte.":
+        "A slip from “{name}” is being processed: wait until it finishes before deleting your account.",
+    "{message} Votre compte n'a pas été supprimé.": "{message} Your account was not deleted.",
     "Boutique inconnue dans la liste d'accès": "Unknown shop in the access list",
     # Abonnement et crédits
     "Simulation indisponible": "Simulation unavailable",

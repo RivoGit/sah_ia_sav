@@ -2401,6 +2401,15 @@ td .badge:first-child {
   overflow: hidden;
 }
 
+.dialog.narrow {
+  width: min(520px, 100%);
+}
+
+.deletion-list {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
 .dialog-body {
   padding: 16px 20px;
   overflow-y: auto;

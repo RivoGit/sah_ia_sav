@@ -72,6 +72,10 @@ Droits de la clé webservice PrestaShop : `order_states` (GET), `orders` (GET), 
   les crédits offerts. L'adresse e-mail doit être confirmée (lien valable 3 jours) avant de déposer un bon.
   Sans serveur SMTP (`SMTP_HOST`), le lien est écrit dans le journal du serveur et, en développement,
   un bouton « Confirmer (développement) » l'ouvre directement.
+- Suppression de son compte (Paramètres, `POST /auth/delete-account`, mot de passe redemandé) : seul dans son
+  organisation, elle est effacée avec le compte (bons, images, boutiques, crédits, historique) et l'abonnement Stripe
+  s'arrête tout de suite ; sinon le travail reste, sans le nom de la personne. Refusé au seul propriétaire d'une
+  organisation qui a d'autres utilisateurs, au dernier administrateur de la plateforme, et pendant une lecture.
 - Chaque organisation ne voit que ses données. En plus, un agent ou un utilisateur en lecture seule peut être
   limité à certaines boutiques (page Utilisateurs) : il ne voit que les imports et commandes de ces boutiques.
 - Console de la plateforme (`/plateforme`, réservée aux comptes `is_superadmin`) : toutes les organisations,

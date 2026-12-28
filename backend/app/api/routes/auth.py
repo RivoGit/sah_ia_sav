@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import ContextDep, SessionDep, client_ip
+from app.billing.stripe import StripeError
 from app.core.config import get_settings
 from app.core.security import (
     create_access_token,
@@ -18,7 +19,10 @@ from app.core.security import (
 )
 from app.models import Membership, Tenant, User
 from app.schemas.common import (
+    AccountDeletionOut,
     ChangePasswordIn,
+    ClosingOut,
+    DeleteAccountIn,
     LoginIn,
     MembershipOut,
     MeOut,
@@ -31,7 +35,7 @@ from app.schemas.common import (
     VerificationSentOut,
     VerifyEmailIn,
 )
-from app.services import accounts, audit, limits, platform
+from app.services import account_deletion, accounts, audit, limits, platform
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -149,6 +153,36 @@ async def change_password(
     await session.commit()
     token, expires_in = create_access_token(user.id, ctx.tenant.id, user.token_version)
     return TokenOut(access_token=token, expires_in=expires_in)
+
+
+@router.get("/account-deletion", response_model=AccountDeletionOut)
+async def account_deletion_preview(ctx: ContextDep, session: SessionDep) -> AccountDeletionOut:
+    plan = await account_deletion.prepare(session, ctx.user)
+    return AccountDeletionOut(
+        blockers=plan.blockers,
+        closing=[ClosingOut(name=c.tenant.name, imports=c.imports, shops=c.shops,
+                            disabled_accounts=len(c.accounts), paid=c.paid) for c in plan.closing],
+        leaving=[t.name for t in plan.leaving],
+    )
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(body: DeleteAccountIn, ctx: ContextDep, session: SessionDep, request: Request) -> None:
+    """Efface définitivement son propre compte, après vérification du mot de passe."""
+    attempt = await _count_attempt(session, request, ctx.user.email)
+    user = await session.get(User, ctx.user.id)
+    assert user is not None
+    if not await verify_password_async(body.password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mot de passe actuel incorrect")
+    await limits.forgive(session, attempt)
+    try:
+        await account_deletion.delete_account(session, user)
+    except account_deletion.DeletionRefused as exc:
+        await session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except StripeError as exc:
+        await session.rollback()
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{exc} Votre compte n'a pas été supprimé.") from None
 
 
 @router.post("/signup", response_model=SignupOut, status_code=status.HTTP_201_CREATED)

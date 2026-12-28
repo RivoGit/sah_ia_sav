@@ -19,7 +19,7 @@ from app.core.config import get_settings
 
 
 class StripeError(Exception):
-    pass
+    status: int | None = None
 
 
 def flatten(data: dict, prefix: str = "") -> list[tuple[str, str]]:
@@ -78,7 +78,9 @@ class StripeClient:
             raise StripeError(f"Réponse inattendue de Stripe ({r.status_code}).") from None
         if r.status_code >= 400:
             message = (payload.get("error") or {}).get("message") or f"erreur {r.status_code}"
-            raise StripeError(f"Stripe : {message}")
+            error = StripeError(f"Stripe : {message}")
+            error.status = r.status_code
+            raise error
         return payload
 
     async def create_checkout(self, params: dict) -> dict:
@@ -95,6 +97,22 @@ class StripeClient:
 
     async def update_subscription(self, subscription_id: str, params: dict) -> dict:
         return await self._request("POST", f"/subscriptions/{subscription_id}", params)
+
+    async def cancel_subscription(self, subscription_id: str) -> None:
+        """Arrêt immédiat. Déjà arrêté ou inconnu chez Stripe : rien à faire."""
+        try:
+            await self._request("DELETE", f"/subscriptions/{subscription_id}")
+        except StripeError as exc:
+            if exc.status != 404:
+                raise
+
+    async def expire_checkout(self, session_id: str) -> None:
+        """Ferme une page de paiement. Déjà payée ou expirée : Stripe refuse, rien à faire."""
+        try:
+            await self._request("POST", f"/checkout/sessions/{session_id}/expire")
+        except StripeError as exc:
+            if exc.status not in (400, 404):
+                raise
 
 
 # Transport injecté par les tests (faux serveur Stripe).

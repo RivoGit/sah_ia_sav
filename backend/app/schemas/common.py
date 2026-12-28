@@ -62,6 +62,28 @@ class ChangePasswordIn(BaseModel):
     new_password: str = Field(min_length=10, max_length=200)
 
 
+class DeleteAccountIn(BaseModel):
+    password: str = Field(max_length=200)
+
+
+class ClosingOut(BaseModel):
+    """Une organisation effacée avec le compte."""
+
+    name: str
+    imports: int
+    shops: int
+    disabled_accounts: int
+    paid: bool
+
+
+class AccountDeletionOut(BaseModel):
+    """Ce que la suppression du compte ferait, avant de confirmer."""
+
+    blockers: list[str]
+    closing: list[ClosingOut]
+    leaving: list[str]
+
+
 class MemberOut(BaseModel):
     """Un utilisateur vu depuis l'organisation courante."""
 
