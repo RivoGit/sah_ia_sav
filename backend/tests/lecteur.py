@@ -11,9 +11,9 @@ from tests.fakes import PAGE_DE, FakeExtractor
 
 class Slow(FakeExtractor):
     async def extract(self, *args, **kwargs):
-        await asyncio.sleep(0.6)
-        with open(sys.argv[1], "a", encoding="utf-8") as f:
+        with open(sys.argv[1], "a", encoding="utf-8") as f:  # le test sait ainsi qu'une lecture commence
             f.write("x")
+        await asyncio.sleep(0.6)
         return await super().extract(*args, **kwargs)
 
 

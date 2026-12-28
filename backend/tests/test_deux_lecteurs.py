@@ -17,7 +17,7 @@ from tests.fakes import make_pdf
 from tests.test_imports import _upload
 
 URL = os.environ.get("TEST_DATABASE_URL")
-IMPORTS, PAGES = 16, 3
+IMPORTS, PAGES = 30, 3
 
 
 @pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL non fourni")
@@ -42,6 +42,10 @@ async def test_a_killed_reader_loses_and_charges_nothing(client, seed, sessionma
         while not (calls[0].exists() and await finished() >= 3):
             assert time.monotonic() < limit, "aucun bon lu"
             await asyncio.sleep(0.3)
+        started = calls[0].stat().st_size
+        while calls[0].stat().st_size == started:  # une lecture commence : elle dure 0,6 s
+            assert time.monotonic() < limit, "le premier lecteur ne prend plus de bon"
+            await asyncio.sleep(0.02)
         readers[0].kill()  # sans prévenir, comme une panne
         while await finished() < IMPORTS:
             assert time.monotonic() < limit, "des bons sont restés bloqués"
