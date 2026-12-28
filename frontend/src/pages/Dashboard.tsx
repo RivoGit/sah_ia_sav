@@ -38,7 +38,7 @@ export default function Dashboard() {
       {dashboard.isError ? (
         <p className="alert error">{dashboard.error.message}</p>
       ) : !d ? (
-        <p className="muted">{t('Chargement…')}</p>
+        <p className="muted wait">{t('Chargement…')}</p>
       ) : (
         <div className="stack-lg">
           {(d.shops === 0 || d.imports === 0) && <GettingStarted data={d} />}

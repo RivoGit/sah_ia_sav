@@ -174,7 +174,7 @@ function SaveBar({ form }: { form: Pick<ReturnType<typeof useDraft>, 'dirty' | '
 
 function Loader({ children }: { children: (settings: PlatformSettings) => ReactNode }) {
   const settings = usePlatformSettings()
-  if (settings.isPending) return <p className="muted">{t('Chargement…')}</p>
+  if (settings.isPending) return <p className="muted wait">{t('Chargement…')}</p>
   if (settings.isError) return <p className="alert error">{settings.error.message}</p>
   return children(settings.data)
 }

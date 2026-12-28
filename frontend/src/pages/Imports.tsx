@@ -8,10 +8,10 @@ import { num, t, tn } from '../i18n'
 import { api, ApiError } from '../lib/api'
 import { BON_EXTENSIONS, bonFormats, formatSize } from '../lib/imports'
 import type { ImportItem } from '../lib/imports'
-import type { Shop } from '../lib/shops'
 import { useBilling } from '../lib/billing'
 import ImportHistory from './ImportHistory'
 import ImportList from './ImportList'
+import { shopsQuery } from '../lib/queries'
 import { slide } from '../lib/motion'
 
 export default function Imports() {
@@ -76,10 +76,7 @@ function UploadCard({ compact }: { compact: boolean }) {
   const billing = useBilling()
   const limits = billing.data
 
-  const shops = useQuery({
-    queryKey: ['shops'],
-    queryFn: () => api<Shop[]>('/shops'),
-  })
+  const shops = useQuery(shopsQuery)
   const activeShops = shops.data?.filter((s) => s.is_active) ?? []
   const selectedShop = shopId || (activeShops.length === 1 ? activeShops[0].id : '')
 

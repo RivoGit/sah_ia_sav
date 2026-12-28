@@ -43,7 +43,7 @@ export default function SimulatedCheckout() {
           )}
         </p>
       </header>
-      {checkout.isPending && <p className="muted">{t('Chargement…')}</p>}
+      {checkout.isPending && <p className="muted wait">{t('Chargement…')}</p>}
       {checkout.isError && <p className="alert error">{checkout.error.message}</p>}
       {c && (
         <section className="card stack">

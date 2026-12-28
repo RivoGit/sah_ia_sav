@@ -6,7 +6,8 @@ import { useAuth } from '../auth/AuthContext'
 import { dateTime, num, t, tn } from '../i18n'
 import { api } from '../lib/api'
 import { euros, formatDate, limit, SOURCE_LABEL, STATUS_LABEL, useBilling } from '../lib/billing'
-import type { Billing as BillingData, CheckoutResult, Movement, Plan, PlanCode } from '../lib/billing'
+import type { Billing as BillingData, CheckoutResult, Plan, PlanCode } from '../lib/billing'
+import { movementsQuery } from '../lib/queries'
 import { CountUp } from '../components/Motion'
 
 export default function Billing() {
@@ -24,8 +25,7 @@ export default function Billing() {
   const [quantity, setQuantity] = useState(1)
   const billing = useBilling()
   const movements = useQuery({
-    queryKey: ['billing', 'movements'],
-    queryFn: () => api<Movement[]>('/billing/movements?limit=100'),
+    ...movementsQuery,
     enabled: can('admin'),
   })
 
@@ -66,7 +66,7 @@ export default function Billing() {
     onError: (e) => setError(e.message),
   })
 
-  if (billing.isPending) return <div className="page"><p className="muted">{t('Chargement…')}</p></div>
+  if (billing.isPending) return <div className="page"><p className="muted wait">{t('Chargement…')}</p></div>
   if (billing.isError) return <div className="page"><p className="alert error">{billing.error.message}</p></div>
   const b = billing.data
   const paid = b.status === 'active' || b.status === 'past_due'
@@ -269,7 +269,7 @@ export default function Billing() {
         <section className="card table-card">
           <h2 className="card-title pad">{t('Historique des crédits')}</h2>
           {movements.isPending ? (
-            <p className="muted pad">{t('Chargement…')}</p>
+            <p className="muted pad wait">{t('Chargement…')}</p>
           ) : movements.isError ? (
             <p className="alert error">{movements.error.message}</p>
           ) : movements.data.length === 0 ? (

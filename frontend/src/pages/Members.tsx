@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { dateTime, t } from '../i18n'
 import { api, roleLabel, ROLE_LEVEL } from '../lib/api'
 import type { Member, Role } from '../lib/api'
+import { membersQuery, shopsQuery } from '../lib/queries'
 import type { Shop } from '../lib/shops'
 
 const ROLES: Role[] = ['owner', 'admin', 'agent', 'viewer']
@@ -19,8 +20,8 @@ export default function Members() {
   const [showForm, setShowForm] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const members = useQuery({ queryKey: ['members'], queryFn: () => api<Member[]>('/members') })
-  const shops = useQuery({ queryKey: ['shops'], queryFn: () => api<Shop[]>('/shops') })
+  const members = useQuery(membersQuery)
+  const shops = useQuery(shopsQuery)
   const [accessFor, setAccessFor] = useState<Member | null>(null)
 
   const update = useMutation({
@@ -102,7 +103,7 @@ export default function Members() {
 
       <section className="card table-card">
         {members.isPending ? (
-          <p className="muted pad">{t('Chargement…')}</p>
+          <p className="muted pad wait">{t('Chargement…')}</p>
         ) : members.isError ? (
           <p className="alert error">{members.error.message}</p>
         ) : (

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api } from './api'
+import { dashboardQuery } from './queries'
 import type { ImportStatus } from './imports'
 
 export interface Dashboard {
@@ -38,8 +38,7 @@ export interface Dashboard {
 
 export function useDashboard() {
   return useQuery({
-    queryKey: ['dashboard'],
-    queryFn: () => api<Dashboard>('/dashboard'),
+    ...dashboardQuery,
     staleTime: 0,
     // Se met à jour tout seul pendant qu'un bon est en cours de lecture.
     refetchInterval: (query) => (query.state.data?.todo.reading ? 5000 : false),

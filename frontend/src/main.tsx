@@ -17,7 +17,7 @@ import { AuthProvider } from './auth/AuthContext'
 import { I18nProvider } from './i18n'
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { refetchOnWindowFocus: false, gcTime: 30 * 60_000 } },
 })
 
 createRoot(document.getElementById('root')!).render(

@@ -17,7 +17,7 @@ export default function ShopDetail() {
   const isAdmin = can('admin')
   const shop = useQuery({ queryKey: ['shop', id], queryFn: () => api<Detail>(`/shops/${id}`) })
 
-  if (shop.isPending) return <div className="page muted">{t('Chargement…')}</div>
+  if (shop.isPending) return <div className="page muted wait">{t('Chargement…')}</div>
   if (shop.isError)
     return (
       <div className="page">

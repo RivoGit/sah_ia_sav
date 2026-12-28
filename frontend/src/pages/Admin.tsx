@@ -12,6 +12,7 @@ import { planName, STATUS_LABEL, usePlatformSettings } from '../lib/billing'
 import type { PlanCode, SubscriptionStatus } from '../lib/billing'
 import { GeneralPanel, PlansPanel } from './PlatformSettings'
 import { slide } from '../lib/motion'
+import { tenantsQuery } from '../lib/queries'
 
 interface TenantRow {
   id: string
@@ -31,7 +32,7 @@ interface TenantRow {
   imports: number
 }
 
-interface TenantsPage {
+export interface TenantsPage {
   items: TenantRow[]
   total: number
   page: number
@@ -88,8 +89,7 @@ function Tenants() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const tenants = useQuery({
-    queryKey: ['admin', 'tenants', q, page],
-    queryFn: () => api<TenantsPage>(`/admin/tenants?${new URLSearchParams({ q, page: String(page) })}`),
+    ...tenantsQuery(q, page),
     placeholderData: keepPreviousData,
   })
   const update = useMutation({
@@ -137,7 +137,7 @@ function Tenants() {
 
       <section className="card table-card">
         {tenants.isPending ? (
-          <p className="muted pad">{t('Chargement…')}</p>
+          <p className="muted pad wait">{t('Chargement…')}</p>
         ) : tenants.isError ? (
           <p className="alert error">{tenants.error.message}</p>
         ) : (
@@ -306,7 +306,7 @@ function TenantMembers({ tenant, onClose }: { tenant: TenantRow; onClose: () => 
       </div>
       {error && <p className="alert error">{error}</p>}
       {members.isPending ? (
-        <p className="muted pad">{t('Chargement…')}</p>
+        <p className="muted pad wait">{t('Chargement…')}</p>
       ) : members.isError ? (
         <p className="alert error">{members.error.message}</p>
       ) : (

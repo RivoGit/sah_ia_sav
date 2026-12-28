@@ -37,42 +37,11 @@ body::after {
   }
 }
 
-/* ---------- Passage d'une page à l'autre ---------- */
-/* Noms posés seulement pendant le passage : ils créent un calque qui gênerait les fenêtres. */
-.moving .content {
-  view-transition-name: page;
-}
-
-.moving .sidebar {
-  view-transition-name: menu;
-}
-
-::view-transition-group(*),
-::view-transition-old(*),
-::view-transition-new(*) {
-  animation-duration: 0.26s;
-  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-::view-transition-group(page) {
-  animation: none;
-}
-
-::view-transition-old(page) {
-  animation-name: leave;
-  height: auto;
-}
-
-::view-transition-new(page) {
-  animation-name: fade;
-  height: auto;
-}
-
-@keyframes leave {
-  to {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
+/* ---------- Attente ---------- */
+/* Le texte n'apparaît que si le serveur tarde : une réponse rapide n'affiche aucun « Chargement… ». */
+.wait {
+  animation: fade 0.3s backwards;
+  animation-delay: 0.7s !important; /* passe devant l'arrivée des blocs */
 }
 
 @keyframes fade {

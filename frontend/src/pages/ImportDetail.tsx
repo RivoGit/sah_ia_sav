@@ -101,7 +101,7 @@ export default function ImportDetail() {
     return detail.data?.pages.filter(test) ?? []
   }, [detail.data, filter])
 
-  if (detail.isPending) return <div className="page muted">{t('Chargement…')}</div>
+  if (detail.isPending) return <div className="page muted wait">{t('Chargement…')}</div>
   if (detail.isError)
     return (
       <div className="page">
@@ -437,7 +437,7 @@ function PageViewer({
 
           <div className="viewer-data">
             {!p ? (
-              <p className="muted">{t('Chargement…')}</p>
+              <p className="muted wait">{t('Chargement…')}</p>
             ) : p.status === 'failed' ? (
               <div className="alert error">{p.error}</div>
             ) : p.status === 'pending' ? (

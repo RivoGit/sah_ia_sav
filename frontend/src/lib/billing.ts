@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { date, getLang, labels, t, texts } from '../i18n'
 import { api } from './api'
+import { billingQuery, settingsQuery } from './queries'
 
 export type PlanCode = 'trial' | 'starter' | 'pro' | 'business'
 export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled'
@@ -191,8 +192,7 @@ export function useOffer() {
 /** Réglages de la plateforme (super-administrateur uniquement). */
 export function usePlatformSettings(enabled = true) {
   return useQuery({
-    queryKey: ['admin', 'settings'],
-    queryFn: () => api<PlatformSettings>('/admin/settings'),
+    ...settingsQuery,
     enabled,
   })
 }
@@ -202,5 +202,5 @@ export function planName(plan: PlanSettings) {
 }
 
 export function useBilling() {
-  return useQuery({ queryKey: ['billing'], queryFn: () => api<Billing>('/billing') })
+  return useQuery(billingQuery)
 }

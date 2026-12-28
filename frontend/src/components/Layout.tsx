@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   CreditCard,
   FileUp,
@@ -12,12 +12,13 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { LangSwitch, t } from '../i18n'
 import { api, roleLabel } from '../lib/api'
 import { useBilling } from '../lib/billing'
+import { prepareMenu, preparePage } from '../lib/queries'
 import { DEV_VERIFY_KEY } from '../pages/Signup'
 import { slide } from '../lib/motion'
 import { CountUp } from './Motion'
@@ -101,7 +102,19 @@ export default function Layout() {
   // Sur téléphone et tablette, le menu s'ouvre par-dessus la page.
   const [menuOpen, setMenuOpen] = useState(false)
   const close = () => setMenuOpen(false)
+  const queryClient = useQueryClient()
+  const account = me && `${me.user.id} ${me.tenant.id}`
+  useEffect(() => {
+    if (me) return prepareMenu(queryClient, me)
+    // Une seule fois par compte et par organisation, pas à chaque mise à jour de « me ».
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryClient, account])
   if (!me) return null
+  // Souris ou clavier sur un lien : ses données sont demandées avant le clic.
+  const prepare = (to: string) => {
+    const ask = () => void preparePage(queryClient, me, to)
+    return { onPointerEnter: ask, onFocus: ask }
+  }
 
   return (
     <div className="shell">
@@ -155,13 +168,13 @@ export default function Layout() {
 
         <nav className="nav" ref={slide}>
           {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className="nav-link" onClick={close}>
+            <NavLink key={to} to={to} end={end} className="nav-link" onClick={close} {...prepare(to)}>
               <Icon size={18} strokeWidth={1.8} aria-hidden />
               {t(label)}
             </NavLink>
           ))}
           {me.user.is_superadmin && (
-            <NavLink to="/plateforme" className="nav-link" onClick={close}>
+            <NavLink to="/plateforme" className="nav-link" onClick={close} {...prepare('/plateforme')}>
               <ShieldCheck size={18} strokeWidth={1.8} aria-hidden />
               {t('Plateforme')}
             </NavLink>

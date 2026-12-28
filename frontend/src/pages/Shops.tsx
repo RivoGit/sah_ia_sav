@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { t } from '../i18n'
 import { api } from '../lib/api'
+import { shopsQuery } from '../lib/queries'
 import { PLATFORMS } from '../lib/shops'
 import type { Platform, Shop, ShopDetail } from '../lib/shops'
 
@@ -18,7 +19,7 @@ export function ConnectionBadge({ shop }: { shop: Shop }) {
 export default function Shops() {
   const { me, can } = useAuth()
   const [showForm, setShowForm] = useState(false)
-  const shops = useQuery({ queryKey: ['shops'], queryFn: () => api<Shop[]>('/shops') })
+  const shops = useQuery(shopsQuery)
 
   return (
     <div className="page">
@@ -37,7 +38,7 @@ export default function Shops() {
       {showForm && <NewShopForm onCancel={() => setShowForm(false)} />}
 
       {shops.isPending ? (
-        <p className="muted">{t('Chargement…')}</p>
+        <p className="muted wait">{t('Chargement…')}</p>
       ) : shops.isError ? (
         <p className="alert error">{shops.error.message}</p>
       ) : shops.data.length === 0 ? (

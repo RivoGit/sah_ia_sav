@@ -8,12 +8,10 @@ import { FilterBar, listQuery, Pager, useListParams } from '../components/ListTo
 import { num, t, tn } from '../i18n'
 import { api } from '../lib/api'
 import { formatSize, IMPORT_STATUS, isRunning } from '../lib/imports'
-import type { ImportItem, ImportSearch, Situation } from '../lib/imports'
+import type { ImportItem, Situation } from '../lib/imports'
 import { formatDateTime } from '../lib/shops'
-import type { Shop } from '../lib/shops'
 import { slide } from '../lib/motion'
-
-const PAGE_SIZE = 20
+import { importsQuery, PAGE_SIZE, shopsQuery } from '../lib/queries'
 
 // Dans l'ordre du travail à faire. Textes traduits à l'affichage.
 const SITUATIONS: { value: '' | Situation; label: string; always?: boolean }[] = [
@@ -36,12 +34,11 @@ export default function ImportList({ onLoaded }: { onLoaded: (started: boolean) 
 
   const query = listQuery(list, { state, sort: list.get('sort'), page: list.page, page_size: PAGE_SIZE })
   const imports = useQuery({
-    queryKey: ['imports', 'search', query],
-    queryFn: () => api<ImportSearch>(`/imports/search?${query}`),
+    ...importsQuery(query),
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (q.state.data?.items.some((i) => isRunning(i.status)) ? 2000 : false),
   })
-  const shops = useQuery({ queryKey: ['shops'], queryFn: () => api<Shop[]>('/shops') })
+  const shops = useQuery(shopsQuery)
   const data = imports.data
   const started = data?.any_import
 
@@ -162,7 +159,7 @@ export default function ImportList({ onLoaded }: { onLoaded: (started: boolean) 
         )}
 
         {imports.isPending ? (
-          <p className="muted pad">{t('Chargement…')}</p>
+          <p className="muted pad wait">{t('Chargement…')}</p>
         ) : imports.isError ? (
           <p className="alert error">{imports.error.message}</p>
         ) : imports.data.items.length === 0 ? (

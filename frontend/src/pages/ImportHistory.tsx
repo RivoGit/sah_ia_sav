@@ -26,7 +26,7 @@ import { api } from '../lib/api'
 import { downloadCsv } from '../lib/csv'
 import type { HistoryChange, HistoryEvent, HistoryKind, HistoryPage, Mark } from '../lib/imports'
 import { formatDateTime } from '../lib/shops'
-import type { Shop } from '../lib/shops'
+import { shopsQuery } from '../lib/queries'
 import { slide } from '../lib/motion'
 
 const PAGE_SIZE = 30
@@ -245,7 +245,7 @@ export default function ImportHistory() {
     queryFn: () => api<HistoryPage>(`/imports/history?${query}`),
     placeholderData: keepPreviousData,
   })
-  const shops = useQuery({ queryKey: ['shops'], queryFn: () => api<Shop[]>('/shops') })
+  const shops = useQuery(shopsQuery)
   const data = history.data
 
   const erase = useMutation({
@@ -346,7 +346,7 @@ export default function ImportHistory() {
       {exportCsv.isError && <p className="alert error">{exportCsv.error.message}</p>}
 
       {history.isPending ? (
-        <p className="muted pad">{t('Chargement…')}</p>
+        <p className="muted pad wait">{t('Chargement…')}</p>
       ) : history.isError ? (
         <p className="alert error">{history.error.message}</p>
       ) : history.data.items.length === 0 ? (
@@ -387,7 +387,7 @@ export function ImportTrail({ importId }: { importId: string }) {
   return (
     <section className="card table-card">
       {history.isPending ? (
-        <p className="muted pad">{t('Chargement…')}</p>
+        <p className="muted pad wait">{t('Chargement…')}</p>
       ) : history.isError ? (
         <p className="alert error">{history.error.message}</p>
       ) : history.data.items.length === 0 ? (

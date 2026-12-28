@@ -1,11 +1,10 @@
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import type { ReactNode } from 'react'
-import { flushSync } from 'react-dom'
 import { useAuth } from './auth/AuthContext'
 import { t } from './i18n'
 import Layout from './components/Layout'
-import { calm, followPointer } from './lib/motion'
+import { followPointer } from './lib/motion'
 import Admin from './pages/Admin'
 import Billing from './pages/Billing'
 import Dashboard from './pages/Dashboard'
@@ -24,7 +23,7 @@ import VerifyEmail from './pages/VerifyEmail'
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading } = useAuth()
   const location = useLocation()
-  if (loading) return <div className="splash">{t('Chargement…')}</div>
+  if (loading) return <div className="splash wait">{t('Chargement…')}</div>
   // Visiteur non connecté : page d'accueil publique à la racine, connexion pour les autres pages.
   if (!isAuthenticated && location.pathname === '/') return <Landing />
   if (!isAuthenticated) return <Navigate to="/connexion" replace state={{ from: location }} />
@@ -34,43 +33,10 @@ function RequireAuth({ children }: { children: ReactNode }) {
 // Hors du composant : changer de langue remonte l'application, sans remonter en haut de page.
 let lastPath = window.location.pathname
 
-/** Dernier fondu lancé : lui seul remet la page au repos. */
-let lastPassage: ViewTransition | null = null
-
-/**
- * Adresse affichée : suit l'adresse réelle, avec un fondu quand on change de page.
- * Les filtres (« ?q=… ») passent sans attendre.
- */
-function useSmoothLocation() {
-  const location = useLocation()
-  const [shown, setShown] = useState(location)
-  const latest = useRef(location)
-  const moving = shown.pathname !== location.pathname
-  useLayoutEffect(() => {
-    latest.current = location
-    if (!moving) return
-    const update = () => flushSync(() => setShown(latest.current))
-    if (!document.startViewTransition || calm() || document.hidden) {
-      queueMicrotask(update)
-      return
-    }
-    // Interrompu par une autre navigation : la page est changée quand même, seul le fondu saute.
-    const root = document.documentElement
-    root.classList.add('moving')
-    const passage = document.startViewTransition(update)
-    lastPassage = passage
-    passage.ready.catch(() => {})
-    void passage.finished.finally(() => {
-      if (lastPassage === passage) root.classList.remove('moving')
-    })
-  }, [location, moving])
-  return moving ? shown : location
-}
-
 /** Nouvelle page : on repart du haut (sauf retour arrière, géré par le navigateur). */
 function useScrollToTop(pathname: string) {
   const type = useNavigationType()
-  // Avant l'affichage : le fondu montre la nouvelle page déjà en haut.
+  // Avant l'affichage : la nouvelle page apparaît déjà en haut.
   useLayoutEffect(() => {
     if (pathname === lastPath) return
     lastPath = pathname
@@ -79,11 +45,10 @@ function useScrollToTop(pathname: string) {
 }
 
 export default function App() {
-  const location = useSmoothLocation()
-  useScrollToTop(location.pathname)
+  useScrollToTop(useLocation().pathname)
   useEffect(followPointer, [])
   return (
-    <Routes location={location}>
+    <Routes>
       <Route path="/accueil" element={<Landing />} />
       <Route path="/connexion" element={<Login />} />
       <Route path="/inscription" element={<Signup />} />
