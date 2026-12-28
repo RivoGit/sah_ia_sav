@@ -802,9 +802,16 @@ export const EN: Record<string, string> = {
   'Autre modèle': 'Other model',
   'Pour un modèle plus récent, absent de cette liste. Son prix n’est pas affiché.':
     'For a newer model that is not in this list. Its price is not shown.',
-  'Prix OpenAI relevés le {date}, convertis à 1 € = {rate} $. Le coût par crédit dépend du contenu des bons.':
+  'Prix OpenAI vérifiés le {date}, convertis à 1 € = {rate} $. Le coût par crédit dépend du contenu des bons.':
     'OpenAI prices checked on {date}, converted at €1 = ${rate}. The cost per credit depends on what the slips contain.',
   'Voir les tarifs OpenAI': 'See OpenAI prices',
+  'Absent des tarifs OpenAI': 'Not in OpenAI’s price list',
+  'Changé le {date}. Avant : {input} envoyés, {output} reçus': 'Changed on {date}. Before: {input} sent, {output} received',
+  'La dernière vérification n’a pas abouti : nouvel essai automatique demain.': 'The last check did not succeed: it will be retried automatically tomorrow.',
+  'Prix à jour.': 'Prices are up to date.',
+  'Vérification automatique au début de chaque mois.': 'Checked automatically at the start of each month.',
+  'Vérifier maintenant': 'Check now',
+  'Vérification…': 'Checking…',
   'Nom exact du modèle, sans espace': 'Exact model name, without spaces',
   'Réflexion du modèle': 'Model reasoning',
   'Pages lues en même temps': 'Pages read at the same time',

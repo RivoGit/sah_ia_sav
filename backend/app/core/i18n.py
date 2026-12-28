@@ -104,6 +104,8 @@ CATALOG: dict[str, str] = {
         "A plan sold online needs a price and a number of credits per month.",
     "Des clients payants utilisent cette formule : indiquez un nombre de crédits par mois.":
         "Paying customers are on this plan: enter a number of credits per month.",
+    "Les tarifs d'OpenAI n'ont pas pu être lus : les derniers prix connus restent affichés.":
+        "OpenAI's prices could not be read: the last known prices remain displayed.",
     "OpenAI a arrêté le modèle {model} : choisissez-en un autre.":
         "OpenAI has shut down the {model} model: please choose another one.",
     "Le modèle {model} a besoin d'une réflexion : choisissez « Faible » ou plus.":

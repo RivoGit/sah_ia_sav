@@ -13,6 +13,7 @@ import type { PlanCode, SubscriptionStatus } from '../lib/billing'
 import { GeneralPanel, PlansPanel } from './PlatformSettings'
 import { slide } from '../lib/motion'
 import { tenantsQuery } from '../lib/queries'
+import Loader from '../components/Loader'
 
 interface TenantRow {
   id: string
@@ -139,7 +140,7 @@ function Tenants() {
 
       <section className="card table-card">
         {tenants.isPending ? (
-          <p className="muted pad wait">{t('Chargement…')}</p>
+          <Loader />
         ) : tenants.isError ? (
           <p className="alert error">{tenants.error.message}</p>
         ) : (
@@ -311,7 +312,7 @@ function TenantMembers({ tenant, onClose }: { tenant: TenantRow; onClose: () => 
       </div>
       {error && <p className="alert error">{error}</p>}
       {members.isPending ? (
-        <p className="muted pad wait">{t('Chargement…')}</p>
+        <Loader />
       ) : members.isError ? (
         <p className="alert error">{members.error.message}</p>
       ) : (

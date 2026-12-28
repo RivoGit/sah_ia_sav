@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { t, tn } from '../i18n'
 import { api } from '../lib/api'
+import Loader from '../components/Loader'
 
 interface Closing {
   name: string
@@ -87,7 +88,7 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
         </header>
 
         <div className="dialog-body">
-          {preview.isPending && <p className="muted wait">{t('Chargement…')}</p>}
+          {preview.isPending && <Loader />}
           {preview.isError && <div className="alert error">{preview.error.message}</div>}
           {plan?.blockers.map((text) => (
             <div key={text} className="alert error">

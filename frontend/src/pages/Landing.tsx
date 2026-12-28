@@ -22,6 +22,7 @@ import { LangSwitch, num, t, tn } from '../i18n'
 import { bonFormats } from '../lib/imports'
 import { organisationsFact, useOffer } from '../lib/billing'
 import type { Offer, Plan } from '../lib/billing'
+import Loader from '../components/Loader'
 
 // Tant que l'offre n'est pas chargée (ou si le serveur ne répond pas).
 const DEFAULT_CONTACT = 'contact@sahaza-group.com'
@@ -354,9 +355,11 @@ function Pricing({
       <div className="landing-wrap">
         <p className="eyebrow">{t('Tarifs')}</p>
         <h2>{t('Vous payez ce que vous traitez.')}</h2>
-        {!offer ? (
+        {!offer && !failed ? (
+          <Loader />
+        ) : !offer ? (
           <p className="landing-lead">
-            {failed ? t('Les tarifs sont momentanément indisponibles. Écrivez-nous : {email}', { email: DEFAULT_CONTACT }) : t('Chargement…')}
+            {t('Les tarifs sont momentanément indisponibles. Écrivez-nous : {email}', { email: DEFAULT_CONTACT })}
           </p>
         ) : (
           <>

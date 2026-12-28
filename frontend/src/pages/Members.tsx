@@ -9,6 +9,7 @@ import { api, roleLabel, ROLE_LEVEL } from '../lib/api'
 import type { Member, Role } from '../lib/api'
 import { membersQuery, shopsQuery } from '../lib/queries'
 import type { Shop } from '../lib/shops'
+import Loader from '../components/Loader'
 
 const ROLES: Role[] = ['owner', 'admin', 'agent', 'viewer']
 
@@ -113,7 +114,7 @@ export default function Members() {
 
       <section className="card table-card">
         {members.isPending ? (
-          <p className="muted pad wait">{t('Chargement…')}</p>
+          <Loader />
         ) : members.isError ? (
           <p className="alert error">{members.error.message}</p>
         ) : (

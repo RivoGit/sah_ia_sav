@@ -9,6 +9,7 @@ import { api } from '../lib/api'
 import { shopsQuery } from '../lib/queries'
 import { PLATFORMS } from '../lib/shops'
 import type { Platform, Shop, ShopDetail } from '../lib/shops'
+import Loader from '../components/Loader'
 
 export function ConnectionBadge({ shop }: { shop: Shop }) {
   if (shop.last_check_ok === true) return <span className="badge ok">{t('Connectée')}</span>
@@ -38,7 +39,7 @@ export default function Shops() {
       {showForm && <NewShopForm onCancel={() => setShowForm(false)} />}
 
       {shops.isPending ? (
-        <p className="muted wait">{t('Chargement…')}</p>
+        <Loader />
       ) : shops.isError ? (
         <p className="alert error">{shops.error.message}</p>
       ) : shops.data.length === 0 ? (

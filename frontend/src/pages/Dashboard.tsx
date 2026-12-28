@@ -9,6 +9,7 @@ import { bonFormats, IMPORT_STATUS } from '../lib/imports'
 import type { Situation } from '../lib/imports'
 import { formatDateTime } from '../lib/shops'
 import { CountUp, SlipArt } from '../components/Motion'
+import Loader from '../components/Loader'
 
 export default function Dashboard() {
   const { me, can } = useAuth()
@@ -38,7 +39,7 @@ export default function Dashboard() {
       {dashboard.isError ? (
         <p className="alert error">{dashboard.error.message}</p>
       ) : !d ? (
-        <p className="muted wait">{t('Chargement…')}</p>
+        <Loader />
       ) : (
         <div className="stack-lg">
           {(d.shops === 0 || d.imports === 0) && <GettingStarted data={d} />}

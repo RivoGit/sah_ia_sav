@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -15,7 +16,7 @@ from app.core.i18n import LanguageMiddleware
 from app.core.middleware import BodyLimitMiddleware, SecurityHeadersMiddleware
 from app.db.session import SessionLocal, engine
 from app.models import ImportBatch, ImportStatus
-from app.services import credits
+from app.services import ai_prices, credits
 
 
 log = logging.getLogger(__name__)
@@ -26,9 +27,14 @@ MAX_UPLOAD_BYTES = 520 * 1024 * 1024
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    if get_settings().worker_mode == "inline":
+    prices = None
+    if get_settings().worker_mode == "inline":  # sinon, « app.worker » s'en charge
         await _fail_interrupted()
+        prices = asyncio.create_task(ai_prices.keep_current(SessionLocal))
     yield
+    if prices:
+        prices.cancel()
+        await asyncio.gather(prices, return_exceptions=True)
     await engine.dispose()
 
 

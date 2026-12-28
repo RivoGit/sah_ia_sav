@@ -28,6 +28,7 @@ import type { HistoryChange, HistoryEvent, HistoryKind, HistoryPage, Mark } from
 import { formatDateTime } from '../lib/shops'
 import { shopsQuery } from '../lib/queries'
 import { slide } from '../lib/motion'
+import Loader from '../components/Loader'
 
 const PAGE_SIZE = 30
 const EXPORT_PAGE = 500
@@ -346,7 +347,7 @@ export default function ImportHistory() {
       {exportCsv.isError && <p className="alert error">{exportCsv.error.message}</p>}
 
       {history.isPending ? (
-        <p className="muted pad wait">{t('Chargement…')}</p>
+        <Loader />
       ) : history.isError ? (
         <p className="alert error">{history.error.message}</p>
       ) : history.data.items.length === 0 ? (
@@ -387,7 +388,7 @@ export function ImportTrail({ importId }: { importId: string }) {
   return (
     <section className="card table-card">
       {history.isPending ? (
-        <p className="muted pad wait">{t('Chargement…')}</p>
+        <Loader />
       ) : history.isError ? (
         <p className="alert error">{history.error.message}</p>
       ) : history.data.items.length === 0 ? (

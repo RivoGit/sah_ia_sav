@@ -118,12 +118,20 @@ export interface AiModel {
   credit_cost_eur: number
   /** 0 : coût estimé, ce modèle a encore lu trop peu de pages. */
   measured_pages: number
+  /** Figure encore sur la page de tarifs d'OpenAI. */
+  listed: boolean
+  /** Dernier changement de prix, et prix d'avant. */
+  changed_on: string | null
+  previous_input_usd: number | null
+  previous_output_usd: number | null
 }
 
 export interface AiPrices {
   models: AiModel[]
   checked_on: string
   usd_per_eur: number
+  /** La dernière vérification n'a pas abouti. */
+  failed: boolean
 }
 
 export interface PlatformSettings {

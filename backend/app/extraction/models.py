@@ -1,7 +1,7 @@
 """Modèles OpenAI proposés pour lire les bons, avec leur tarif public.
 
-Tarifs « Standard » relevés sur https://developers.openai.com/api/docs/pricing ; à mettre à
-jour ici quand OpenAI les change. Ils servent à l'affichage : rien n'est facturé à partir d'eux.
+Prix de départ, relevés sur https://developers.openai.com/api/docs/pricing : ``app.services.ai_prices``
+les remplace chaque mois. Ils servent à l'affichage : rien n'est facturé à partir d'eux.
 """
 
 from dataclasses import dataclass
@@ -50,7 +50,7 @@ def is_retired(model: str) -> bool:
     return any(model == name or model.startswith(f"{name}-2025-") for name in RETIRED)
 
 
-async def cost_per_page(session: AsyncSession, model: AiModel) -> tuple[float, int]:
+async def cost_per_page(session: AsyncSession, model: AiModel, usd_per_eur: float = USD_PER_EUR) -> tuple[float, int]:
     """Coût d'une page en euros, et nombre de pages mesurées (0 : estimation)."""
     pages, tokens_in, tokens_out = (await session.execute(
         select(func.count(), func.avg(ImportPage.input_tokens), func.avg(ImportPage.output_tokens)).where(
@@ -62,4 +62,4 @@ async def cost_per_page(session: AsyncSession, model: AiModel) -> tuple[float, i
     if pages < MIN_PAGES:
         pages, tokens_in, tokens_out = 0, TYPICAL_INPUT, TYPICAL_OUTPUT
     usd = (float(tokens_in) * model.input_usd + float(tokens_out) * model.output_usd) / 1_000_000
-    return round(usd / USD_PER_EUR, 5), pages
+    return round(usd / usd_per_eur, 5), pages

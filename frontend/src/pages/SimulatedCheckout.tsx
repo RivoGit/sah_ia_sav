@@ -5,6 +5,7 @@ import { num, t } from '../i18n'
 import { api } from '../lib/api'
 import { useBilling } from '../lib/billing'
 import type { Billing, CheckoutDetail } from '../lib/billing'
+import Loader from '../components/Loader'
 
 /** Page de paiement factice (développement) : remplace la page Stripe, aucun prélèvement réel. */
 export default function SimulatedCheckout() {
@@ -43,7 +44,7 @@ export default function SimulatedCheckout() {
           )}
         </p>
       </header>
-      {checkout.isPending && <p className="muted wait">{t('Chargement…')}</p>}
+      {checkout.isPending && <Loader />}
       {checkout.isError && <p className="alert error">{checkout.error.message}</p>}
       {c && (
         <section className="card stack">

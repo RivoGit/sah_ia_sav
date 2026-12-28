@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, CircleAlert, Eye, EyeOff, PackagePlus, Star } from 'lucide-react'
+import { Check, CircleAlert, Eye, EyeOff, PackagePlus, RefreshCw, Star } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { date, locale, num, t, tn } from '../i18n'
 import { api } from '../lib/api'
 import { euros, planName, usePlatformSettings } from '../lib/billing'
 import type { AiModel, AiPrices, GeneralSettings, PackSettings, PlanSettings, PlatformSettings } from '../lib/billing'
+import Waiting from '../components/Loader'
 
 /* ---------- Champs ---------- */
 
@@ -174,7 +175,7 @@ function SaveBar({ form }: { form: Pick<ReturnType<typeof useDraft>, 'dirty' | '
 
 function Loader({ children }: { children: (settings: PlatformSettings) => ReactNode }) {
   const settings = usePlatformSettings()
-  if (settings.isPending) return <p className="muted wait">{t('Chargement…')}</p>
+  if (settings.isPending) return <Waiting />
   if (settings.isError) return <p className="alert error">{settings.error.message}</p>
   return children(settings.data)
 }
@@ -380,6 +381,40 @@ function modelText(model: AiModel) {
   return t('Le plus puissant et le plus cher : rarement utile pour des bons.')
 }
 
+/** Date du dernier relevé des prix, fait chaque mois par le serveur, et relevé immédiat. */
+function PriceCheck({ ai }: { ai: AiPrices }) {
+  const queryClient = useQueryClient()
+  const check = useMutation({
+    mutationFn: () => api<PlatformSettings>('/admin/settings/ai-prices', { method: 'POST' }),
+    onSuccess: (data) => queryClient.setQueryData(['admin', 'settings'], data),
+  })
+  return (
+    <div className="price-check">
+      <div className="muted small">
+        <p>
+          {t('Prix OpenAI vérifiés le {date}, convertis à 1 € = {rate} $. Le coût par crédit dépend du contenu des bons.', {
+            date: date(ai.checked_on),
+            rate: num(ai.usd_per_eur),
+          })}{' '}
+          <a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">
+            {t('Voir les tarifs OpenAI')}
+          </a>
+        </p>
+        {check.isError ? (
+          <p className="warn-text">{check.error.message}</p>
+        ) : ai.failed ? (
+          <p className="warn-text">{t('La dernière vérification n’a pas abouti : nouvel essai automatique demain.')}</p>
+        ) : (
+          <p>{check.isSuccess ? t('Prix à jour.') : t('Vérification automatique au début de chaque mois.')}</p>
+        )}
+      </div>
+      <button type="button" className="btn ghost small" disabled={check.isPending} onClick={() => check.mutate()}>
+        <RefreshCw size={14} /> {check.isPending ? t('Vérification…') : t('Vérifier maintenant')}
+      </button>
+    </div>
+  )
+}
+
 function ModelPicker({ ai, value, onChange }: { ai: AiPrices; value: string; onChange: (id: string) => void }) {
   const custom = !ai.models.some((m) => m.id === value)
   return (
@@ -396,6 +431,7 @@ function ModelPicker({ ai, value, onChange }: { ai: AiPrices; value: string; onC
           <span className="model-main">
             <strong>
               {m.id} {m.recommended && <span className="badge ok">{t('Conseillé')}</span>}
+              {!m.listed && <span className="badge warn">{t('Absent des tarifs OpenAI')}</span>}
             </strong>
             <small>{modelText(m)}</small>
             <small>
@@ -404,6 +440,15 @@ function ModelPicker({ ai, value, onChange }: { ai: AiPrices; value: string; onC
                 output: money(m.output_usd, 'USD'),
               })}
             </small>
+            {m.changed_on && m.previous_input_usd !== null && m.previous_output_usd !== null && (
+              <small className="price-change">
+                {t('Changé le {date}. Avant : {input} envoyés, {output} reçus', {
+                  date: date(m.changed_on),
+                  input: money(m.previous_input_usd, 'USD'),
+                  output: money(m.previous_output_usd, 'USD'),
+                })}
+              </small>
+            )}
           </span>
           <span className="model-cost">
             <strong>{money(m.credit_cost_eur, 'EUR', 3)}</strong>
@@ -431,15 +476,7 @@ function ModelPicker({ ai, value, onChange }: { ai: AiPrices; value: string; onC
           required
         />
       )}
-      <p className="muted small">
-        {t('Prix OpenAI relevés le {date}, convertis à 1 € = {rate} $. Le coût par crédit dépend du contenu des bons.', {
-          date: date(ai.checked_on),
-          rate: num(ai.usd_per_eur),
-        })}{' '}
-        <a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">
-          {t('Voir les tarifs OpenAI')}
-        </a>
-      </p>
+      <PriceCheck ai={ai} />
     </fieldset>
   )
 }

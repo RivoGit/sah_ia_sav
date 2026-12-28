@@ -2,7 +2,6 @@ import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-r
 import { useEffect, useLayoutEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useAuth } from './auth/AuthContext'
-import { t } from './i18n'
 import Layout from './components/Layout'
 import { followPointer } from './lib/motion'
 import Admin from './pages/Admin'
@@ -19,11 +18,12 @@ import Shops from './pages/Shops'
 import Signup from './pages/Signup'
 import SimulatedCheckout from './pages/SimulatedCheckout'
 import VerifyEmail from './pages/VerifyEmail'
+import Loader from './components/Loader'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading } = useAuth()
   const location = useLocation()
-  if (loading) return <div className="splash wait">{t('Chargement…')}</div>
+  if (loading) return <div className="splash"><Loader /></div>
   // Visiteur non connecté : page d'accueil publique à la racine, connexion pour les autres pages.
   if (!isAuthenticated && location.pathname === '/') return <Landing />
   if (!isAuthenticated) return <Navigate to="/connexion" replace state={{ from: location }} />

@@ -12,6 +12,7 @@ import type { ImportItem, Situation } from '../lib/imports'
 import { formatDateTime } from '../lib/shops'
 import { slide } from '../lib/motion'
 import { importsQuery, PAGE_SIZE, shopsQuery } from '../lib/queries'
+import Loader from '../components/Loader'
 
 // Dans l'ordre du travail à faire. Textes traduits à l'affichage.
 const SITUATIONS: { value: '' | Situation; label: string; always?: boolean }[] = [
@@ -159,7 +160,7 @@ export default function ImportList({ onLoaded }: { onLoaded: (started: boolean) 
         )}
 
         {imports.isPending ? (
-          <p className="muted pad wait">{t('Chargement…')}</p>
+          <Loader />
         ) : imports.isError ? (
           <p className="alert error">{imports.error.message}</p>
         ) : imports.data.items.length === 0 ? (

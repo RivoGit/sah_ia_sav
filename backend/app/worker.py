@@ -17,7 +17,7 @@ from app.connectors import build_connector
 from app.core.config import get_settings
 from app.db.session import SessionLocal, engine
 from app.extraction.extractor import build_extractor
-from app.services import limits, platform, queue
+from app.services import ai_prices, limits, platform, queue
 from app.services.pipeline import process_import
 
 log = logging.getLogger("app.worker")
@@ -42,6 +42,7 @@ async def run(stop: asyncio.Event) -> None:
     slots = max(1, get_settings().worker_imports)
     running: set[asyncio.Task] = set()
     purged = 0.0
+    prices = asyncio.create_task(ai_prices.keep_current(SessionLocal))
     log.info("Prêt : %s bon(s) en même temps", slots)
     while not stop.is_set():
         ALIVE.touch()
@@ -64,9 +65,9 @@ async def run(stop: asyncio.Event) -> None:
             await _pause(stop, 5)
         await _pause(stop, POLL)
     log.info("Arrêt : %s bon(s) remis dans la file", len(running))
-    for task in running:
+    for task in (*running, prices):
         task.cancel()
-    await asyncio.gather(*running, return_exceptions=True)
+    await asyncio.gather(*running, prices, return_exceptions=True)
     await engine.dispose()
 
 

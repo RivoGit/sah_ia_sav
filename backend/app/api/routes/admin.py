@@ -34,7 +34,7 @@ from app.models import (
 )
 from app.schemas.billing import BillingOut
 from app.schemas.common import MemberOut
-from app.services import audit, credits, platform
+from app.services import ai_prices, audit, credits, platform
 
 router = APIRouter(prefix="/admin", tags=["plateforme"])
 
@@ -304,12 +304,18 @@ class AiModelOut(BaseModel):
     recommended: bool
     credit_cost_eur: float
     measured_pages: int  # 0 : coût estimé, ce modèle a encore lu trop peu de pages
+    listed: bool  # figure encore sur la page de tarifs d'OpenAI
+    # Dernier changement de prix, s'il y en a eu un.
+    changed_on: date | None
+    previous_input_usd: float | None
+    previous_output_usd: float | None
 
 
 class AiPricesOut(BaseModel):
     models: list[AiModelOut]
     checked_on: date
     usd_per_eur: float
+    failed: bool  # la dernière vérification n'a pas abouti
 
 
 class PlatformSettingsOut(BaseModel):
@@ -321,11 +327,18 @@ class PlatformSettingsOut(BaseModel):
 
 
 async def _ai_prices(session) -> AiPricesOut:
+    current = await ai_prices.load(session)
     models = []
-    for m in ai.MODELS:
-        cost, pages = await ai.cost_per_page(session, m)
-        models.append(AiModelOut(**m.__dict__, credit_cost_eur=cost, measured_pages=pages))
-    return AiPricesOut(models=models, checked_on=ai.PRICES_DATE, usd_per_eur=ai.USD_PER_EUR)
+    for m in current.models:
+        cost, pages = await ai.cost_per_page(session, m, current.usd_per_eur)
+        change = current.changes.get(m.id)
+        models.append(AiModelOut(
+            **m.__dict__, credit_cost_eur=cost, measured_pages=pages, listed=m.id not in current.missing,
+            changed_on=change and change.day, previous_input_usd=change and change.input_usd,
+            previous_output_usd=change and change.output_usd,
+        ))
+    return AiPricesOut(models=models, checked_on=current.checked_on, usd_per_eur=current.usd_per_eur,
+                       failed=current.failed)
 
 
 def _check_model(name: str, effort: str) -> None:
@@ -409,6 +422,16 @@ async def _done(session, ctx, key: str, changes: dict) -> PlatformSettingsOut:
 
 @router.get("/settings", response_model=PlatformSettingsOut)
 async def get_platform_settings(ctx: SuperadminCtx, session: SessionDep) -> PlatformSettingsOut:
+    return await _settings_out(session)
+
+
+@router.post("/settings/ai-prices", response_model=PlatformSettingsOut)
+async def refresh_ai_prices(ctx: SuperadminCtx, session: SessionDep) -> PlatformSettingsOut:
+    """Relève tout de suite les prix d'OpenAI, sans attendre la vérification du mois."""
+    try:
+        await ai_prices.refresh(session, ctx.user.id)
+    except ai_prices.PricesUnavailable as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
     return await _settings_out(session)
 
 

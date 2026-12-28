@@ -147,6 +147,211 @@ a {
   color: var(--muted);
 }
 
+/* ---------- Chargement : un bon parcouru par la lumière ---------- */
+.loader {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  padding: 48px 20px;
+  overflow: hidden;
+  isolation: isolate;
+  animation: loader-in 0.5s var(--ease) 0.5s both;
+}
+
+.loader.now {
+  padding: 20px;
+  animation-delay: 0s;
+}
+
+/* Cercles fins de la marque, qui s'effacent vers le bord. */
+.loader::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - 20px);
+  left: 50%;
+  width: 230px;
+  height: 230px;
+  margin: -115px 0 0 -115px;
+  border-radius: 50%;
+  background: var(--rings);
+  mask-image: radial-gradient(circle, #000 12%, transparent 66%);
+  animation: loader-rings 3.2s ease-in-out infinite;
+}
+
+.loader-slip {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  width: 58px;
+  height: 72px;
+  padding: 14px 12px;
+  animation: loader-float 3.2s ease-in-out infinite;
+}
+
+/* La feuille de derrière, puis celle de devant. */
+.loader-slip::before,
+.loader-slip::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+}
+
+.loader-slip::before {
+  background: linear-gradient(160deg, var(--rose), #fdf0d6);
+  transform: rotate(10deg) translate(5px, -1px);
+}
+
+.loader-slip::after {
+  background: var(--paper);
+  box-shadow: var(--shadow-lift);
+}
+
+/* Les lignes du bon se remplissent au passage de la lumière. */
+.loader-slip i {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--flare), var(--amber)) 0 0 / 0 100% no-repeat var(--cream-2);
+  animation: loader-line 2.4s var(--ease) infinite;
+}
+
+.loader-slip i:nth-child(1) {
+  width: 62%;
+}
+
+.loader-slip i:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+.loader-slip i:nth-child(3) {
+  width: 78%;
+  animation-delay: 0.44s;
+}
+
+.loader-slip i:nth-child(4) {
+  width: 90%;
+  animation-delay: 0.66s;
+}
+
+.loader-slip b {
+  position: absolute;
+  top: 8px;
+  right: -7px;
+  left: -7px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--flare) 25%, var(--amber) 75%, transparent);
+  box-shadow: 0 0 14px 1px rgba(196, 45, 39, 0.32);
+  animation: loader-beam 2.4s ease-in-out infinite;
+}
+
+.loader-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: 0.05em;
+}
+
+.loader-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.loader-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--flare);
+  animation: loader-dot 1.2s ease-in-out infinite;
+}
+
+.loader-dots i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.loader-dots i:nth-child(3) {
+  background: var(--amber);
+  animation-delay: 0.32s;
+}
+
+@keyframes loader-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes loader-rings {
+  50% {
+    opacity: 0.5;
+    transform: scale(1.09);
+  }
+}
+
+@keyframes loader-float {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes loader-line {
+  0%,
+  8% {
+    background-size: 0 100%;
+  }
+  40%,
+  78% {
+    background-size: 100% 100%;
+    opacity: 1;
+  }
+  92% {
+    background-size: 100% 100%;
+    opacity: 0.35;
+  }
+  100% {
+    background-size: 0 100%;
+  }
+}
+
+@keyframes loader-beam {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  12% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 1;
+    transform: translateY(54px);
+  }
+  64%,
+  100% {
+    opacity: 0;
+    transform: translateY(54px);
+  }
+}
+
+@keyframes loader-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
 /* ---------- Mise en page ---------- */
 .shell {
   display: grid;
@@ -2815,6 +3020,23 @@ a.kpi {
   display: block;
   color: var(--muted);
   font-size: 13.5px;
+}
+
+/* Même force que « .model-option small », pour passer devant. */
+.model-option small.price-change {
+  color: var(--brand);
+}
+
+.price-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+
+.price-check > div {
+  flex: 1 1 320px;
 }
 
 .model-main {

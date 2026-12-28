@@ -34,6 +34,7 @@ import { ImportBadge } from './ImportList'
 import { ImportTrail } from './ImportHistory'
 import { slide } from '../lib/motion'
 import { CountUp } from '../components/Motion'
+import Loader from '../components/Loader'
 
 type Filter = 'all' | 'check' | 'found' | 'failed'
 
@@ -101,7 +102,7 @@ export default function ImportDetail() {
     return detail.data?.pages.filter(test) ?? []
   }, [detail.data, filter])
 
-  if (detail.isPending) return <div className="page muted wait">{t('Chargement…')}</div>
+  if (detail.isPending) return <div className="page"><Loader /></div>
   if (detail.isError)
     return (
       <div className="page">
@@ -202,7 +203,7 @@ export default function ImportDetail() {
             >
               <div style={{ width: `${progress}%` }} />
             </div>
-            <p className="muted">{t('Chargement…')}</p>
+            <Loader now />
           </div>
         )}
         {d.error && <div className="alert error">{d.error}</div>}
@@ -431,13 +432,13 @@ function PageViewer({
             {image ? (
               <img src={image} alt={t('Page {n} du bon', { n: number })} />
             ) : (
-              <p className="muted pad">{t('Chargement de l’image…')}</p>
+              <Loader text={t('Chargement de l’image…')} />
             )}
           </div>
 
           <div className="viewer-data">
             {!p ? (
-              <p className="muted wait">{t('Chargement…')}</p>
+              <Loader />
             ) : p.status === 'failed' ? (
               <div className="alert error">{p.error}</div>
             ) : p.status === 'pending' ? (

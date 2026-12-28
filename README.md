@@ -103,8 +103,11 @@ Droits de la clé webservice PrestaShop : `order_states` (GET), `orders` (GET), 
 - **Plateforme → Abonnements et Réglages** (super-administrateur) : formules, recharge, essai, inscriptions, contact,
   limites d'import et modèle de lecture. Ces valeurs, en base (`platform_settings`), remplacent celles du `.env`
   (`TRIAL_CREDITS`, `ALLOW_SIGNUP`, `STRIPE_PRICE_…`, `MAX_UPLOAD_MB`, `OPENAI_MODEL`…). Les clés secrètes restent dans le `.env`.
-- Les modèles proposés et leurs prix sont dans `app/extraction/models.py` : les mettre à jour quand OpenAI change ses
-  tarifs. Le coût par crédit est estimé, puis mesuré dès qu'un modèle a lu 20 pages.
+- **Prix d'OpenAI :** relevés tout seuls au début de chaque mois (`app/services/ai_prices.py`) sur la page de tarifs publique
+  d'OpenAI, avec le taux de change de la Banque centrale européenne ; sans clé ni coût. En cas d'échec, les derniers prix
+  restent et un nouvel essai a lieu le lendemain. Bouton « Vérifier maintenant » dans Plateforme → Réglages. La liste des
+  modèles proposés, elle, reste dans `app/extraction/models.py`.
+- Le coût par crédit est estimé, puis mesuré dès qu'un modèle a lu 20 pages.
 
 - **Administrateur de la plateforme :** crédits illimités pour l'organisation dont il est propriétaire (pages comptées, jamais
   décomptées).
