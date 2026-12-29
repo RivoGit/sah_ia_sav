@@ -631,9 +631,11 @@ a {
   padding: 40px 48px 64px;
 }
 
+/* Uses the whole width beside the menu; only very wide screens keep side margins, the page centred. */
 .page {
   width: 100%;
-  max-width: 1680px;
+  max-width: 2400px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -1265,6 +1267,16 @@ select:focus {
   font-size: 14.5px;
   border-top: 1px solid var(--hairline);
   transition: background 0.2s;
+}
+
+/* Column of action buttons: as narrow as its buttons, so the other columns share the width. */
+.table .actions-col {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.table .actions-col .actions {
+  flex-wrap: nowrap;
 }
 
 .table tbody tr:hover > td {
@@ -3007,6 +3019,7 @@ a.kpi {
 
 .page.narrow {
   max-width: 640px;
+  margin-inline: 0;
 }
 
 .credit-note {
