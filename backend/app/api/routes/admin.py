@@ -57,6 +57,7 @@ class TenantAdminOut(BaseModel):
     shops: int
     imports: int
     parent_name: str | None  # organisation dont elle utilise l'abonnement
+    unverified: int = 0  # members whose email address is not confirmed yet (the admin can approve them)
 
 
 class TenantsPage(BaseModel):
@@ -124,6 +125,11 @@ async def list_tenants(
         session, func.sum(CreditBucket.remaining), CreditBucket.tenant_id, account_ids, CreditBucket.remaining > 0,
         or_(CreditBucket.expires_at.is_(None), CreditBucket.expires_at > credits.now()),
     )
+    unverified = dict((await session.execute(
+        select(Membership.tenant_id, count).join(User, User.id == Membership.user_id)
+        .where(Membership.tenant_id.in_(ids), User.email_verified_at.is_(None))
+        .group_by(Membership.tenant_id)
+    )).all())
     unlimited = set(await session.scalars(
         select(Membership.tenant_id).join(User, User.id == Membership.user_id)
         .where(Membership.tenant_id.in_(account_ids), *credits.PLATFORM_OWNER)
@@ -139,7 +145,7 @@ async def list_tenants(
             provider=sub.provider if sub else None, balance=balances.get(account_id, 0),
             unlimited=account_id in unlimited, parent_name=parent_name,
             used_this_month=-used.get(t.id, 0), users=users.get(t.id, 0), shops=shops.get(t.id, 0),
-            imports=imports.get(t.id, 0),
+            imports=imports.get(t.id, 0), unverified=unverified.get(t.id, 0),
         ))
     everyone = await session.scalar(select(func.sum(CreditMovement.amount)).where(*spent))
     return TenantsPage(items=items, total=total, page=page, page_size=page_size, used_this_month=-int(everyone or 0))
@@ -238,6 +244,21 @@ async def set_member_role(
         audit.record(session, "admin.member_role", tenant_id=tenant_id, user_id=ctx.user.id,
                      entity_type="user", entity_id=str(user_id), data={"role": [m.role.value, body.role.value]})
         m.role = body.role
+        await session.commit()
+    return to_out(await get_membership(session, tenant_id, user_id))
+
+
+@router.post("/tenants/{tenant_id}/members/{user_id}/verify-email", response_model=MemberOut)
+async def approve_member_email(
+    tenant_id: uuid.UUID, user_id: uuid.UUID, ctx: SuperadminCtx, session: SessionDep
+) -> MemberOut:
+    """Approve an account whose confirmation email never arrived: it can then use its credits."""
+    await _tenant(session, tenant_id)
+    m = await get_membership(session, tenant_id, user_id)
+    if m.user.email_verified_at is None:
+        m.user.email_verified_at = credits.now()
+        audit.record(session, "admin.email_verified", tenant_id=tenant_id, user_id=ctx.user.id,
+                     entity_type="user", entity_id=str(user_id))
         await session.commit()
     return to_out(await get_membership(session, tenant_id, user_id))
 

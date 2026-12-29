@@ -97,6 +97,8 @@ class MemberOut(BaseModel):
     # Accès aux boutiques : toutes, ou seulement celles listées (agents et lecture seule).
     all_shops: bool = True
     shop_ids: list[uuid.UUID] = []
+    # False until the email address is confirmed (by its link, or approved by the platform admin).
+    email_verified: bool = True
 
 
 class MemberCreatedOut(MemberOut):

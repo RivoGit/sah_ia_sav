@@ -666,6 +666,12 @@ export const EN: Record<string, string> = {
   'Vous seul attribuez les rôles Administrateur et Propriétaire ; l’organisation gère ses agents.':
     'Only you assign Administrator and Owner roles; the organization manages its agents.',
   'Rôle de {name}': 'Role of {name}',
+  '{n} compte à approuver': '{n} account to approve',
+  '{n} comptes à approuver': '{n} accounts to approve',
+  'E-mail non confirmé': 'Email not confirmed',
+  Approuver: 'Approve',
+  'Approuver le compte de {name} sans attendre la confirmation de son e-mail':
+    'Approve {name}’s account without waiting for their email confirmation',
 
   // Page d'accueil
   'Page d’accueil': 'Home page',
