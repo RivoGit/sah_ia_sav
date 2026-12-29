@@ -11,8 +11,8 @@ export default function AuthLayout({ headline, lead, children }: { headline: Rea
   return (
     <div className="auth">
       <section className="auth-scene">
-        <HomeLogo />
         <div className="auth-scene-inner">
+          <HomeLogo />
           <div className="auth-pitch">
             <p className="auth-headline">{headline}</p>
             <p className="auth-lead">{lead}</p>

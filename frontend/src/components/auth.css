@@ -6,7 +6,7 @@
   min-height: 100%;
 }
 
-/* ---------- The product, on the brand colour ---------- */
+/* ---------- The product, on white, around the logo ---------- */
 .auth-scene {
   container-type: inline-size;
   display: grid;
@@ -15,38 +15,29 @@
   top: 0;
   height: 100vh;
   overflow: hidden;
-  background: var(--brand-700);
-  color: #fff;
-}
-
-/* The logo keeps its own grey and red, so it sits on a white tab hanging from the top edge */
-.auth-scene .auth-logo {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  padding: clamp(22px, calc(2vw + 2px), 42px) clamp(24px, 2vw, 40px) clamp(16px, 1.4vw, 28px);
-  border-radius: 0 0 14px 14px;
+  border-right: 1px solid var(--line);
   background: var(--paper);
-  transform: translateX(-50%);
+  color: var(--ink);
 }
 
-.auth-scene .auth-logo:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: -6px;
+.auth-scene .auth-logo img {
+  width: clamp(300px, 44cqi, 640px);
 }
 
 .auth-scene-inner {
   display: grid;
-  gap: clamp(28px, 5vh, 56px);
+  justify-items: center;
+  gap: clamp(28px, 5vh, 64px);
   width: 100%;
   padding: clamp(32px, 5cqi, 104px);
+  text-align: center;
 }
 
 .auth-headline {
-  margin: 0;
+  margin: 0 auto;
   max-width: 19ch;
   font-family: var(--font-title);
-  font-size: clamp(36px, 4.3cqi, 68px);
+  font-size: clamp(32px, 3.4cqi, 54px);
   font-weight: 300;
   line-height: 1.08;
   letter-spacing: -0.015em;
@@ -54,19 +45,19 @@
 }
 
 .auth-lead {
-  margin: clamp(14px, 2cqi, 28px) 0 0;
+  margin: clamp(12px, 1.4cqi, 22px) auto 0;
   max-width: 46ch;
   font-size: clamp(16px, 1.45cqi, 20px);
   font-weight: 400;
   line-height: 1.6;
-  color: #f3dcda;
+  color: var(--muted);
 }
 
 .auth-slip {
   position: relative;
   justify-self: center;
-  width: min(100%, clamp(360px, 38cqi, 580px));
-  font-size: clamp(16px, 1.5cqi, 21px);
+  width: min(100%, clamp(320px, min(38cqi, 50vh), 580px)); /* also follows the height: the logo and the pitch sit above */
+  font-size: clamp(13px, min(1.8cqi, 1.8vh), 21px);
   transform: rotate(-2deg);
 }
 
@@ -85,7 +76,7 @@
   border-radius: 6px;
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 40px 70px -30px rgba(27, 4, 6, 0.65);
+  box-shadow: 0 0 0 1px var(--line), 0 40px 70px -30px rgba(27, 4, 6, 0.45);
 }
 
 .auth-slip-head {
@@ -152,20 +143,6 @@
 .auth-slip-result span {
   font-size: 0.86em;
   font-weight: 400;
-}
-
-/* Wide scene: the pitch and the slip side by side */
-@container (min-width: 1080px) {
-  .auth-scene-inner {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6cqi;
-    max-width: 1500px;
-  }
-  .auth-slip {
-    width: 38cqi;
-    max-width: 580px;
-  }
 }
 
 /* ---------- The form ---------- */
@@ -299,11 +276,9 @@
 }
 
 /* Short windows: no room for the slip under the pitch */
-@container (max-width: 1079px) {
-  @media (max-height: 760px) {
-    .auth-slip {
-      display: none;
-    }
+@media (max-height: 700px) {
+  .auth-slip {
+    display: none;
   }
 }
 
