@@ -19,21 +19,20 @@
   color: #fff;
 }
 
-/* Lined up with the pitch, whose block is centred and capped at 1500px */
+/* The logo keeps its own grey and red, so it sits on a white tab hanging from the top edge */
 .auth-scene .auth-logo {
   position: absolute;
-  top: clamp(22px, calc(2vw + 2px), 42px); /* level with the language switch */
-  left: calc(max(0px, (100cqi - 1500px) / 2) + clamp(32px, 5cqi, 104px));
-}
-
-/* The logo file is grey and red: drawn all white on the brand colour */
-.auth-scene .auth-logo img {
-  filter: brightness(0) invert(1);
+  top: 0;
+  left: 50%;
+  padding: clamp(22px, calc(2vw + 2px), 42px) clamp(24px, 2vw, 40px) clamp(16px, 1.4vw, 28px);
+  border-radius: 0 0 14px 14px;
+  background: var(--paper);
+  transform: translateX(-50%);
 }
 
 .auth-scene .auth-logo:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 6px;
+  outline: 2px solid var(--brand);
+  outline-offset: -6px;
 }
 
 .auth-scene-inner {
