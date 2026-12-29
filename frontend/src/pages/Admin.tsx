@@ -155,7 +155,7 @@ function Tenants() {
                 <th className="num">{t('Utilisateurs')}</th>
                 <th className="num">{t('Boutiques')}</th>
                 <th>{t('Accès')}</th>
-                <th />
+                <th className="actions-col" />
               </tr>
             </thead>
             <tbody>
@@ -209,7 +209,7 @@ function Tenants() {
                       </button>
                     )}
                   </td>
-                  <td>
+                  <td className="actions-col">
                     <div className="actions">
                       <button className="btn ghost small" onClick={() => setRolesOf(row)}>
                         <Users size={14} /> {t('Rôles')}
