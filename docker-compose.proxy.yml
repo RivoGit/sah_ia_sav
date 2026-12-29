@@ -1,0 +1,33 @@
+# Server overlay for the Sahaza host: routes the stack through the shared Caddy
+# (lucaslorentz/caddy-docker-proxy) on the external "proxy" network, which handles HTTPS.
+# Enable it with COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml in .env, and set there:
+#
+#   APP_DOMAIN       the site: the shared Caddy hands everything to the "web" service, whose own Caddy
+#                    serves the interface and passes /api/* on to the API (keep SITE_ADDRESS=:80)
+#   API_DOMAIN       the API itself, straight to the "api" service (health check, Stripe webhook)
+#   TRUSTED_PROXIES  the "proxy" network's subnet, so "web" passes on the visitor's real IP
+#                    (rate limits are per IP; otherwise every visitor would share the shared Caddy's IP)
+#
+# No host port is published: the shared Caddy reaches the containers on the "proxy" network.
+
+services:
+  web:
+    ports: !reset []
+    networks: [interne, sortie, proxy]
+    labels:
+      caddy: ${APP_DOMAIN:?}
+      caddy.reverse_proxy: "{{upstreams 80}}"
+
+  api:
+    networks: [interne, sortie, proxy]
+    labels:
+      caddy: ${API_DOMAIN:?}
+      caddy.reverse_proxy: "{{upstreams 8000}}"
+      caddy.request_body.max_size: 520MB
+      caddy.header.Strict-Transport-Security: "max-age=31536000"
+      caddy.header.X-Content-Type-Options: nosniff
+      caddy.header.-Server: ""
+
+networks:
+  proxy:
+    external: true
