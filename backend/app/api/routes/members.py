@@ -38,6 +38,7 @@ def to_out(m: Membership) -> MemberOut:
         created_at=m.created_at,
         all_shops=m.all_shops,
         shop_ids=[link.shop_id for link in m.shop_links],
+        email_verified=m.user.email_verified_at is not None,
     )
 
 

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CreditCard, Gift, ShieldCheck, SlidersHorizontal, Users, X } from 'lucide-react'
+import { Building2, CreditCard, Gift, MailCheck, ShieldCheck, SlidersHorizontal, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
@@ -33,6 +33,8 @@ interface TenantRow {
   imports: number
   /** Organisation dont elle utilise l'abonnement et les crédits. */
   parent_name: string | null
+  /** Members whose email address is not confirmed yet: the admin can approve them in the members panel. */
+  unverified: number
 }
 
 export interface TenantsPage {
@@ -169,6 +171,13 @@ function Tenants() {
                     {row.parent_name && (
                       <div className="muted small">{t('abonnement de {name}', { name: row.parent_name })}</div>
                     )}
+                    {row.unverified > 0 && (
+                      <div>
+                        <button className="badge toggle warn" onClick={() => setRolesOf(row)}>
+                          {tn(row.unverified, '{n} compte à approuver', '{n} comptes à approuver')}
+                        </button>
+                      </div>
+                    )}
                   </td>
                   <td>
                     <select
@@ -296,6 +305,15 @@ function TenantMembers({ tenant, onClose }: { tenant: TenantRow; onClose: () => 
     },
     onError: (e) => setError(e.message),
   })
+  const approve = useMutation({
+    mutationFn: (userId: string) => api<Member>(`${url}/${userId}/verify-email`, { method: 'POST' }),
+    onSuccess: () => {
+      setError(null)
+      void queryClient.invalidateQueries({ queryKey: ['admin'] })
+      void queryClient.invalidateQueries({ queryKey: ['members'] })
+    },
+    onError: (e) => setError(e.message),
+  })
 
   return (
     <section className="card table-card">
@@ -346,6 +364,21 @@ function TenantMembers({ tenant, onClose }: { tenant: TenantRow; onClose: () => 
                 </td>
                 <td>
                   <span className={`badge ${m.is_active ? 'ok' : 'off'}`}>{m.is_active ? t('Actif') : t('Désactivé')}</span>
+                  {!m.email_verified && (
+                    <>
+                      <span className="badge warn">{t('E-mail non confirmé')}</span>
+                      <button
+                        className="btn ghost small"
+                        disabled={approve.isPending}
+                        onClick={() => approve.mutate(m.user_id)}
+                        title={t('Approuver le compte de {name} sans attendre la confirmation de son e-mail', {
+                          name: m.email,
+                        })}
+                      >
+                        <MailCheck size={14} /> {t('Approuver')}
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}

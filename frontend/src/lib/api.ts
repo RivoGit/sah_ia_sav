@@ -106,6 +106,8 @@ export interface Member {
   created_at: string
   all_shops: boolean
   shop_ids: string[]
+  /** False until the email address is confirmed (by its link, or approved by the platform admin). */
+  email_verified: boolean
 }
 
 export interface Token {

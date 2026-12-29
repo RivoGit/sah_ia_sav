@@ -75,6 +75,43 @@ async def test_signup_trial_and_email_verification(client, seed, settings, shop_
     assert me2["tenant"]["slug"] == "nouvelle-boutique-2"
 
 
+async def test_platform_admin_approves_unconfirmed_email(client, seed, settings, shop_server, sessionmaker):
+    out = await _signup(client)
+    h = _auth(out["access_token"])
+    me = (await client.get("/auth/me", headers=h)).json()
+    tenant_id, user_id = me["tenant"]["id"], me["user"]["id"]
+    shop_id = await _shop(client, h)
+    use_extractor(FakeExtractor([PAGE_MARKETPLACE_ONLY]))
+    assert (await _upload(client, h, make_pdf(1), shop_id)).status_code == 403
+
+    # Only the platform admin can approve, and only a member of that organisation.
+    approve = f"/admin/tenants/{tenant_id}/members/{user_id}/verify-email"
+    admin = await login(client, "owner@galerie-a.fr")
+    assert (await client.post(approve, headers=admin)).status_code == 403
+    async with sessionmaker() as s:
+        await s.execute(update(User).where(User.email == "owner@galerie-a.fr").values(is_superadmin=True))
+        await s.commit()
+    assert (await client.post(f"/admin/tenants/{seed['a']}/members/{user_id}/verify-email",
+                              headers=admin)).status_code == 404
+
+    # The organisation list and its members show the account waiting for approval.
+    rows = {row["id"]: row for row in (await client.get("/admin/tenants", headers=admin)).json()["items"]}
+    assert rows[tenant_id]["unverified"] == 1 and rows[str(seed["a"])]["unverified"] == 0
+    members = (await client.get(f"/admin/tenants/{tenant_id}/members", headers=admin)).json()
+    assert [m["email_verified"] for m in members] == [False]
+
+    r = await client.post(approve, headers=admin)
+    assert r.status_code == 200 and r.json()["email_verified"] is True
+    assert (await client.post(approve, headers=admin)).status_code == 200  # approving twice changes nothing
+    rows = {row["id"]: row for row in (await client.get("/admin/tenants", headers=admin)).json()["items"]}
+    assert rows[tenant_id]["unverified"] == 0
+    assert (await client.get("/auth/me", headers=h)).json()["user"]["email_verified_at"] is not None
+
+    # The account can now have its return slips read.
+    r = await _upload(client, h, make_pdf(1), shop_id)
+    assert r.status_code == 201, r.text
+
+
 async def test_trial_limits(client, seed, settings, shop_server):
     h = _auth((await _signup(client))["access_token"])
     await _shop(client, h)
