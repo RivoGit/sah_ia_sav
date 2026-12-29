@@ -11,6 +11,7 @@ export default function AuthLayout({ headline, lead, children }: { headline: Rea
   return (
     <div className="auth">
       <section className="auth-scene">
+        <HomeLogo />
         <div className="auth-scene-inner">
           <div className="auth-pitch">
             <p className="auth-headline">{headline}</p>
@@ -21,14 +22,21 @@ export default function AuthLayout({ headline, lead, children }: { headline: Rea
       </section>
       <main className="auth-panel">
         <header className="auth-top">
-          <Link to="/accueil" aria-label={t('Page d’accueil')}>
-            <img src="/brand/logo-group.svg" alt="Sahaza Group" />
-          </Link>
+          <HomeLogo />
           <LangSwitch />
         </header>
         <div className="auth-body">{children}</div>
       </main>
     </div>
+  )
+}
+
+/** Rendered on the scene and on the form panel; auth.css shows one at a time, depending on the width. */
+function HomeLogo() {
+  return (
+    <Link className="auth-logo" to="/accueil" aria-label={t('Page d’accueil')}>
+      <img src="/brand/logo-group.svg" alt="Sahaza Group" />
+    </Link>
   )
 }
 

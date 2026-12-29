@@ -19,6 +19,23 @@
   color: #fff;
 }
 
+/* Lined up with the pitch, whose block is centred and capped at 1500px */
+.auth-scene .auth-logo {
+  position: absolute;
+  top: clamp(22px, calc(2vw + 2px), 42px); /* level with the language switch */
+  left: calc(max(0px, (100cqi - 1500px) / 2) + clamp(32px, 5cqi, 104px));
+}
+
+/* The logo file is grey and red: drawn all white on the brand colour */
+.auth-scene .auth-logo img {
+  filter: brightness(0) invert(1);
+}
+
+.auth-scene .auth-logo:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 6px;
+}
+
 .auth-scene-inner {
   display: grid;
   gap: clamp(28px, 5vh, 56px);
@@ -166,7 +183,15 @@
   padding: clamp(20px, 2vw, 40px) clamp(24px, 2.6vw, 56px);
 }
 
-.auth-top img {
+.auth-top .auth-logo {
+  display: none;
+}
+
+.auth-top .lang-switch {
+  margin-left: auto;
+}
+
+.auth-logo img {
   display: block;
   width: clamp(168px, 9vw, 220px);
 }
@@ -290,6 +315,9 @@
   }
   .auth-scene {
     display: none;
+  }
+  .auth-top .auth-logo {
+    display: block;
   }
   .auth-body {
     align-items: start;
