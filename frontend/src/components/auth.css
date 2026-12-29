@@ -1,0 +1,298 @@
+/* Sign-in, sign-up and e-mail confirmation pages.
+   Sizes follow the window (clamp) so the page fills a 2560 px screen as well as a laptop. */
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(460px, 40vw, 1040px);
+  min-height: 100%;
+}
+
+/* ---------- The product, on the brand colour ---------- */
+.auth-scene {
+  container-type: inline-size;
+  display: grid;
+  place-items: center;
+  position: sticky; /* stays in view when a long form scrolls */
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--brand-700);
+  color: #fff;
+}
+
+.auth-scene-inner {
+  display: grid;
+  gap: clamp(28px, 5vh, 56px);
+  width: 100%;
+  padding: clamp(32px, 5cqi, 104px);
+}
+
+.auth-headline {
+  margin: 0;
+  max-width: 19ch;
+  font-family: var(--font-title);
+  font-size: clamp(36px, 4.3cqi, 68px);
+  font-weight: 300;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.auth-lead {
+  margin: clamp(14px, 2cqi, 28px) 0 0;
+  max-width: 46ch;
+  font-size: clamp(16px, 1.45cqi, 20px);
+  font-weight: 400;
+  line-height: 1.6;
+  color: #f3dcda;
+}
+
+.auth-slip {
+  position: relative;
+  justify-self: center;
+  width: min(100%, clamp(360px, 38cqi, 580px));
+  font-size: clamp(16px, 1.5cqi, 21px);
+  transform: rotate(-2deg);
+}
+
+/* The next slip of the pile */
+.auth-slip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: #e9d3cf;
+  transform: rotate(5deg) translate(10px, 4px);
+}
+
+.auth-slip-sheet {
+  position: relative;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 40px 70px -30px rgba(27, 4, 6, 0.65);
+}
+
+.auth-slip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 1.5em 1.6em 1.1em;
+  border-bottom: 2px solid var(--ink);
+}
+
+.auth-slip-head b {
+  font-family: var(--font-title);
+  font-size: 1.45em;
+  font-weight: 300;
+}
+
+.auth-slip-head span {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-slip ul {
+  margin: 0;
+  padding: 0 1.6em;
+  list-style: none;
+}
+
+.auth-slip li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85em 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+}
+
+.auth-slip li:last-child {
+  border-bottom: 0;
+}
+
+.auth-slip .pen {
+  width: 2.5em;
+  height: 2.5em;
+}
+
+.auth-slip-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 1.1em 1.6em;
+  border-radius: 0 0 6px 6px;
+  background: #fdf0d3;
+  animation: fade 0.5s ease-out 2.2s backwards;
+}
+
+.auth-slip-result b {
+  font-weight: 500;
+}
+
+.auth-slip-result span {
+  font-size: 0.86em;
+  font-weight: 400;
+}
+
+/* Wide scene: the pitch and the slip side by side */
+@container (min-width: 1080px) {
+  .auth-scene-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6cqi;
+    max-width: 1500px;
+  }
+  .auth-slip {
+    width: 38cqi;
+    max-width: 580px;
+  }
+}
+
+/* ---------- The form ---------- */
+.auth-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.auth-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(20px, 2vw, 40px) clamp(24px, 2.6vw, 56px);
+}
+
+.auth-top img {
+  display: block;
+  width: clamp(168px, 9vw, 220px);
+}
+
+/* The bottom padding balances the header, so the form sits at the optical centre. */
+.auth-body {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 12px 24px clamp(40px, 8vh, 110px);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 1vw, 24px);
+  width: 100%;
+  max-width: clamp(400px, 20vw, 520px);
+}
+
+.auth-form h1 {
+  margin: 0;
+  font-size: clamp(32px, 1.9vw, 46px);
+  line-height: 1.15;
+}
+
+.auth-form .auth-intro {
+  margin: -8px 0 8px;
+  font-size: clamp(15.5px, 0.75vw, 18px);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.auth-form .field {
+  gap: 8px;
+  font-size: clamp(15px, 0.7vw, 17px);
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.auth-form .field small {
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.auth-form input {
+  width: 100%;
+  height: clamp(48px, 2.3vw, 58px);
+  padding: 0 16px;
+  font-size: clamp(16px, 0.75vw, 18px);
+  font-weight: 400;
+}
+
+.auth-password {
+  position: relative;
+  display: block;
+}
+
+.auth-password input {
+  padding-right: 52px;
+}
+
+.auth-password button {
+  position: absolute;
+  inset: 0 4px 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.auth-password button:hover {
+  color: var(--ink);
+}
+
+.auth-password button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -4px;
+}
+
+.auth-form .btn.block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(48px, 2.3vw, 58px);
+  margin-top: 6px;
+  font-size: clamp(16px, 0.75vw, 18px);
+  font-weight: 500;
+}
+
+.auth-form .auth-switch {
+  margin: 0;
+  font-size: clamp(15px, 0.7vw, 17px);
+  font-weight: 400;
+  text-align: center;
+  color: var(--muted);
+}
+
+.auth-switch a {
+  font-weight: 500;
+}
+
+/* Short windows: no room for the slip under the pitch */
+@container (max-width: 1079px) {
+  @media (max-height: 760px) {
+    .auth-slip {
+      display: none;
+    }
+  }
+}
+
+/* Phones and small tablets: the form is what people came for */
+@media (max-width: 900px) {
+  .auth {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-scene {
+    display: none;
+  }
+  .auth-body {
+    align-items: start;
+    padding-top: 28px;
+  }
+}
