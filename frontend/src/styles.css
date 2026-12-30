@@ -644,27 +644,22 @@ a {
 /* Arrivée en douceur, bloc après bloc. « backwards » : aucun reste après l'animation
    (une fenêtre « fixed » placée dans la page garde ainsi ses repères). */
 .page > *,
-.page > .stack-lg > *,
-.login-hero > *,
-.login-card {
+.page > .stack-lg > * {
   animation: rise 0.38s var(--ease) backwards;
 }
 
 .page > :nth-child(2),
-.page > .stack-lg > :nth-child(2),
-.login-hero > :nth-child(2) {
+.page > .stack-lg > :nth-child(2) {
   animation-delay: 0.03s;
 }
 
 .page > :nth-child(3),
-.page > .stack-lg > :nth-child(3),
-.login-hero > :nth-child(3) {
+.page > .stack-lg > :nth-child(3) {
   animation-delay: 0.06s;
 }
 
 .page > :nth-child(n + 4),
-.page > .stack-lg > :nth-child(n + 4),
-.login-hero > :nth-child(n + 4) {
+.page > .stack-lg > :nth-child(n + 4) {
   animation-delay: 0.09s;
 }
 
@@ -1287,93 +1282,10 @@ select:focus {
   padding: 6px 10px;
 }
 
-/* ---------- Connexion ---------- */
-.login-page {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  min-height: 100%;
-}
-
-.login-hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 64px 72px;
-  background:
-    radial-gradient(circle at 85% 20%, rgba(196, 45, 39, 0.1), transparent 45%),
-    linear-gradient(var(--cream), var(--paper));
-}
-
-.login-hero::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  right: -300px;
-  bottom: -340px;
-  width: 900px;
-  height: 900px;
-  background: var(--rings);
-  mask: radial-gradient(circle, #000 5%, transparent 68%);
-  animation: none;
-}
-
-.login-logo {
-  width: 220px;
-  margin-bottom: 56px;
-}
-
-.login-hero h1 {
-  font-size: clamp(40px, 4.4vw, 62px);
-  line-height: 1.05;
-  max-width: 560px;
-  margin-bottom: 8px;
-}
-
-.login-hero .lead {
-  max-width: 480px;
-}
-
-.login-panel {
-  display: grid;
-  place-items: center;
-  padding: 32px;
-}
-
-.login-card {
-  width: 100%;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 36px 34px;
-  box-shadow: var(--shadow-lift);
-}
-
-.login-card h2 {
-  font-size: 30px;
-  font-weight: 200;
-}
-
-.login-card .muted {
-  margin: -12px 0 4px;
-}
-
 @media (max-width: 900px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-  }
-  .login-page {
-    grid-template-columns: 1fr;
-  }
-  .login-hero {
-    padding: 40px 28px;
-  }
-  .login-hero h1 {
-    font-size: 32px;
   }
   .form-grid {
     grid-template-columns: 1fr;
@@ -3558,16 +3470,6 @@ a.kpi {
 
 .lang-switch.compact {
   display: none;
-}
-
-.login-panel {
-  position: relative;
-}
-
-.lang-switch.login-lang {
-  position: absolute;
-  top: 20px;
-  right: 24px;
 }
 
 @media (max-width: 900px) {

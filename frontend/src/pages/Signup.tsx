@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { LangSwitch, t } from '../i18n'
-import { SlipArt } from '../components/Motion'
+import { t } from '../i18n'
+import AuthLayout, { PasswordInput } from '../components/AuthLayout'
 
 export const DEV_VERIFY_KEY = 'sahia.dev-verify-url'
 
@@ -35,67 +35,53 @@ export default function Signup() {
     setForm({ ...form, [key]: e.target.value })
 
   return (
-    <div className="login-page">
-      <section className="login-hero">
-        <Link to="/accueil" aria-label={t('Page d’accueil')}>
-          <img src="/brand/logo-group.svg" alt="Sahaza Group" className="login-logo" />
-        </Link>
-        <p className="eyebrow">{t('Essai gratuit')}</p>
-        <h1>
-          {t('Commencez avec')} <em>{t('des crédits offerts.')}</em>
-        </h1>
-        <p className="lead">
-          {t(
-            'Créez votre espace, connectez votre boutique (PrestaShop, WooCommerce ou Shopify) et déposez vos premiers bons de retour. Sans carte bancaire.',
-          )}
+    <AuthLayout
+      headline={`${t('Commencez avec')} ${t('des crédits offerts.')}`}
+      lead={t(
+        'Créez votre espace, connectez votre boutique (PrestaShop, WooCommerce ou Shopify) et déposez vos premiers bons de retour. Sans carte bancaire.',
+      )}
+    >
+      <form className="auth-form" onSubmit={onSubmit}>
+        <h1>{t('Créer un compte')}</h1>
+        <p className="auth-intro">{t('1 crédit = 1 page de bon lue par l’IA')}</p>
+
+        <label className="field">
+          <span>{t('Société ou boutique')}</span>
+          <input required minLength={2} autoComplete="organization" value={form.company} onChange={set('company')} />
+        </label>
+        <label className="field">
+          <span>{t('Votre nom')}</span>
+          <input required minLength={2} autoComplete="name" value={form.full_name} onChange={set('full_name')} />
+        </label>
+        <label className="field">
+          <span>{t('E-mail professionnel')}</span>
+          <input type="email" required autoComplete="email" value={form.email} onChange={set('email')} />
+        </label>
+        <label className="field">
+          <span>{t('Mot de passe')}</span>
+          <PasswordInput
+            required
+            minLength={10}
+            autoComplete="new-password"
+            value={form.password}
+            onChange={set('password')}
+          />
+          <small>{t('10 caractères minimum')}</small>
+        </label>
+
+        {error && (
+          <div className="alert error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <button className="btn primary block" disabled={busy}>
+          {busy ? t('Création…') : t('Créer mon espace')}
+        </button>
+        <p className="auth-switch">
+          {t('Déjà un compte ?')} <Link to="/connexion">{t('Se connecter')}</Link>
         </p>
-        <SlipArt />
-      </section>
-
-      <section className="login-panel">
-        <LangSwitch className="login-lang" />
-        <form className="card login-card" onSubmit={onSubmit}>
-          <h2>{t('Créer un compte')}</h2>
-          <p className="muted">{t('1 crédit = 1 page de bon lue par l’IA')}</p>
-
-          <label className="field">
-            <span>{t('Société ou boutique')}</span>
-            <input required minLength={2} autoComplete="organization" value={form.company} onChange={set('company')} />
-          </label>
-          <label className="field">
-            <span>{t('Votre nom')}</span>
-            <input required minLength={2} autoComplete="name" value={form.full_name} onChange={set('full_name')} />
-          </label>
-          <label className="field">
-            <span>{t('E-mail professionnel')}</span>
-            <input type="email" required autoComplete="email" value={form.email} onChange={set('email')} />
-          </label>
-          <label className="field">
-            <span>{t('Mot de passe (10 caractères min.)')}</span>
-            <input
-              type="password"
-              required
-              minLength={10}
-              autoComplete="new-password"
-              value={form.password}
-              onChange={set('password')}
-            />
-          </label>
-
-          {error && (
-            <div className="alert error" role="alert">
-              {error}
-            </div>
-          )}
-
-          <button className="btn primary block" disabled={busy}>
-            {busy ? t('Création…') : t('Créer mon espace')}
-          </button>
-          <p className="muted small center">
-            {t('Déjà un compte ?')} <Link to="/connexion">{t('Se connecter')}</Link>
-          </p>
-        </form>
-      </section>
-    </div>
+      </form>
+    </AuthLayout>
   )
 }

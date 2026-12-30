@@ -2,7 +2,8 @@ import { CheckCircle2, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { LangSwitch, t } from '../i18n'
+import AuthLayout from '../components/AuthLayout'
+import { t } from '../i18n'
 import { api } from '../lib/api'
 import { DEV_VERIFY_KEY } from './Signup'
 
@@ -31,43 +32,38 @@ export default function VerifyEmail() {
   }, [params, isAuthenticated, refreshMe])
 
   return (
-    <div className="login-page">
-      <section className="login-hero">
-        <img src="/brand/logo-group.svg" alt="Sahaza Group" className="login-logo" />
-        <p className="eyebrow">{t('Confirmation')}</p>
-        <h1>
-          {t('Votre adresse')} <em>{t('e-mail.')}</em>
-        </h1>
-      </section>
-      <section className="login-panel">
-        <LangSwitch className="login-lang" />
-        <div className="card login-card">
-          {state === 'pending' && <p className="muted">{t('Vérification du lien…')}</p>}
-          {state === 'ok' && (
-            <>
-              <CheckCircle2 size={32} color="var(--ok, #2e7d32)" />
-              <h2>{t('Adresse confirmée')}</h2>
-              <p className="muted">{t('Vous pouvez maintenant déposer vos bons de retour.')}</p>
-              <Link className="btn primary block" to={isAuthenticated ? '/imports' : '/connexion'}>
-                {isAuthenticated ? t('Déposer un bon') : t('Se connecter')}
-              </Link>
-            </>
-          )}
-          {state === 'error' && (
-            <>
-              <XCircle size={32} color="var(--danger, #c62828)" />
-              <h2>{t('Lien non valable')}</h2>
-              <p className="alert error">{message}</p>
-              <p className="muted small">
-                {t('Connectez-vous : un bandeau permet de recevoir un nouveau lien.')}
-              </p>
-              <Link className="btn ghost block" to="/">
-                {t('Retour à l’application')}
-              </Link>
-            </>
-          )}
-        </div>
-      </section>
-    </div>
+    <AuthLayout
+      headline={`${t('Vos remboursements,')} ${t('traités avec précision.')}`}
+      lead={t(
+        'SAH-IA lit vos bons de retour, classe chaque commande en remboursement total ou partiel et met à jour votre boutique après validation.',
+      )}
+    >
+      <div className="auth-form">
+        {state === 'pending' && <p className="muted">{t('Vérification du lien…')}</p>}
+        {state === 'ok' && (
+          <>
+            <CheckCircle2 size={32} color="var(--ok, #2e7d32)" />
+            <h1>{t('Adresse confirmée')}</h1>
+            <p className="muted">{t('Vous pouvez maintenant déposer vos bons de retour.')}</p>
+            <Link className="btn primary block" to={isAuthenticated ? '/imports' : '/connexion'}>
+              {isAuthenticated ? t('Déposer un bon') : t('Se connecter')}
+            </Link>
+          </>
+        )}
+        {state === 'error' && (
+          <>
+            <XCircle size={32} color="var(--danger, #c62828)" />
+            <h1>{t('Lien non valable')}</h1>
+            <p className="alert error">{message}</p>
+            <p className="muted small">
+              {t('Connectez-vous : un bandeau permet de recevoir un nouveau lien.')}
+            </p>
+            <Link className="btn ghost block" to="/">
+              {t('Retour à l’application')}
+            </Link>
+          </>
+        )}
+      </div>
+    </AuthLayout>
   )
 }

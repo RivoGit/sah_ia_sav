@@ -865,50 +865,6 @@ summary::marker {
   }
 }
 
-/* ---------- Connexion et inscription ---------- */
-.login-hero {
-  background: none;
-}
-
-/* Les cercles tournent autour des bons, sans être coupés par le bord de la colonne. */
-.login-hero::before {
-  right: auto;
-  bottom: -290px;
-  left: -200px;
-}
-
-.login-hero .slips {
-  margin: 44px 0 -40px;
-}
-
-@media (max-width: 900px), (max-height: 780px) {
-  .login-hero .slips {
-    display: none;
-  }
-}
-
-.login-card {
-  border-radius: 26px;
-  animation: open 0.7s var(--spring) backwards 0.1s;
-}
-
-.login-card input {
-  padding: 13px 16px;
-}
-
-/* Téléphone : le choix de langue à côté du logo, pas sur le formulaire. */
-@media (max-width: 900px) {
-  .login-panel {
-    position: static;
-  }
-
-  .lang-switch.login-lang {
-    z-index: 2;
-    top: 38px;
-    right: 20px;
-  }
-}
-
 /* ---------- Page d'accueil ---------- */
 .landing-header {
   background: rgba(253, 250, 249, 0.78);
